@@ -13,7 +13,7 @@ namespace AbcBusinessManagement.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public class AttachmentsApiTests(ApiDatabaseFixture fixture)
 {
-    private readonly HttpClient client = fixture.CreateClient();
+    private readonly HttpClient client = fixture.CreateSalesClient();
 
     private static ByteArrayContent CreateFilePart(byte[] content, string fileName, string contentType)
     {

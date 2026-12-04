@@ -12,7 +12,7 @@ namespace AbcBusinessManagement.IntegrationTests;
 [Collection(ApiCollection.Name)]
 public class ContractsApiTests(ApiDatabaseFixture fixture)
 {
-    private readonly HttpClient client = fixture.CreateClient();
+    private readonly HttpClient client = fixture.CreateSalesClient();
 
     [Fact]
     public async Task GetCustomers_ActiveOnly_ReturnsSeededActiveCustomers()
@@ -217,8 +217,8 @@ public class ContractsApiTests(ApiDatabaseFixture fixture)
     [InlineData(5)]
     public async Task CreateDraft_TwoConcurrentRequests_BothSucceedWithDistinctCodes(int round)
     {
-        using var clientA = fixture.CreateClient();
-        using var clientB = fixture.CreateClient();
+        using var clientA = fixture.CreateSalesClient();
+        using var clientB = fixture.CreateSalesClient();
         using var gate = new SemaphoreSlim(0, 2);
 
         async Task<HttpResponseMessage> SendAsync(HttpClient http, string suffix)

@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using AbcBusinessManagement.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,11 +23,40 @@ public sealed class ApiDatabaseFixture : WebApplicationFactory<Program>, IAsyncL
     private PostgreSqlContainer? container;
     private string? adminConnectionString;
     private string? databaseName;
+    private string salesAccessToken = string.Empty;
 
     public string ConnectionString { get; private set; } = string.Empty;
 
     public ApplicationDbContext CreateDbContext() => new(
         new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(ConnectionString).Options);
+
+    public HttpClient CreateSalesClient()
+    {
+        var httpClient = CreateClient();
+        if (!string.IsNullOrWhiteSpace(salesAccessToken))
+        {
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", salesAccessToken);
+        }
+
+        return httpClient;
+    }
+
+    public async Task<HttpClient> CreateAuthenticatedClientAsync(string username, string password)
+    {
+        var httpClient = CreateClient();
+        var token = await LoginAndGetTokenAsync(httpClient, username, password);
+        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return httpClient;
+    }
+
+    public async Task<string> LoginAndGetTokenAsync(HttpClient httpClient, string username, string password)
+    {
+        var response = await httpClient.PostAsJsonAsync("/api/auth/login", new { username, password });
+        response.EnsureSuccessStatusCode();
+        using var payload = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        return payload.RootElement.GetProperty("accessToken").GetString()
+            ?? throw new InvalidOperationException("Login response did not contain accessToken.");
+    }
 
     async Task IAsyncLifetime.InitializeAsync()
     {
@@ -56,6 +88,9 @@ public sealed class ApiDatabaseFixture : WebApplicationFactory<Program>, IAsyncL
 
         await using var context = CreateDbContext();
         await context.Database.MigrateAsync();
+
+        using var authClient = CreateClient();
+        salesAccessToken = await LoginAndGetTokenAsync(authClient, "an.nguyen", "Sales@123");
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

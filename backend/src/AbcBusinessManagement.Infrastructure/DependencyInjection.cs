@@ -29,6 +29,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
 
         services.AddScoped<IAuditLogService, AuditLogService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserService, UserService>();
         services.AddScoped<IContractService, ContractService>();
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IContractAttachmentService, ContractAttachmentService>();

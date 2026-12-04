@@ -15,6 +15,7 @@ public class CustomerConfiguration : IEntityTypeConfiguration<Customer>
         builder.Property(x => x.CustomerCode).HasColumnName("customer_code").HasMaxLength(50).IsRequired();
         builder.Property(x => x.CompanyName).HasColumnName("company_name").HasMaxLength(255).IsRequired();
         builder.Property(x => x.TaxCode).HasColumnName("tax_code").HasMaxLength(50).IsRequired();
+        builder.Property(x => x.LegalRepresentative).HasColumnName("legal_representative").HasMaxLength(150).HasDefaultValue("").IsRequired();
         builder.Property(x => x.ContactPerson).HasColumnName("contact_person").HasMaxLength(150).IsRequired();
         builder.Property(x => x.ContactEmail).HasColumnName("contact_email").HasMaxLength(150).IsRequired();
         builder.Property(x => x.ContactPhone).HasColumnName("contact_phone").HasMaxLength(50).IsRequired();

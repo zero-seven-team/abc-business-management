@@ -17,6 +17,7 @@ public class ContractConfiguration : IEntityTypeConfiguration<Contract>
             table.HasCheckConstraint("ck_contracts_currency", "currency = 'VND'");
             table.HasCheckConstraint("ck_contracts_payment_terms", "char_length(btrim(payment_terms)) BETWEEN 10 AND 4000");
             table.HasCheckConstraint("ck_contracts_service_terms", "char_length(btrim(service_terms)) BETWEEN 10 AND 4000");
+            table.HasCheckConstraint("ck_contracts_status", "status IN ('Draft', 'Submitted', 'UnderReview', 'RevisionRequested', 'Approved', 'Active', 'Rejected', 'Expired', 'Cancelled')");
         });
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).HasColumnName("id");
@@ -31,6 +32,7 @@ public class ContractConfiguration : IEntityTypeConfiguration<Contract>
         builder.Property(x => x.ServiceTerms).HasColumnName("service_terms").HasColumnType("text").IsRequired();
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("Draft").IsRequired();
         builder.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100).IsRequired();
+        builder.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100);
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone");
         builder.HasIndex(x => x.ContractCode).IsUnique().HasDatabaseName("ux_contracts_contract_code");

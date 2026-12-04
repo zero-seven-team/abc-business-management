@@ -6,6 +6,7 @@ public sealed class CustomerResponse
     public string CustomerCode { get; init; } = string.Empty;
     public string CompanyName { get; init; } = string.Empty;
     public string TaxCode { get; init; } = string.Empty;
+    public string LegalRepresentative { get; init; } = string.Empty;
     public string ContactPerson { get; init; } = string.Empty;
     public string ContactEmail { get; init; } = string.Empty;
     public string ContactPhone { get; init; } = string.Empty;

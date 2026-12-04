@@ -22,6 +22,102 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.AuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("action");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("actor_name");
+
+                    b.Property<string>("ActorRole")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("actor_role");
+
+                    b.Property<string>("EntityCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("entity_code");
+
+                    b.Property<Guid>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<string>("NewStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("new_status");
+
+                    b.Property<string>("NewValuesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("new_values_json");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("OldValuesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("old_values_json");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("previous_status");
+
+                    b.Property<string>("TraceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("trace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId")
+                        .HasDatabaseName("ix_audit_logs_actor_id");
+
+                    b.HasIndex("OccurredAt")
+                        .HasDatabaseName("ix_audit_logs_occurred_at");
+
+                    b.HasIndex("EntityType", "EntityId", "OccurredAt")
+                        .HasDatabaseName("ix_audit_logs_entity_occurred_at");
+
+                    b.ToTable("audit_logs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_audit_logs_action", "char_length(btrim(action)) >= 2");
+
+                            t.HasCheckConstraint("ck_audit_logs_entity_type", "char_length(btrim(entity_type)) >= 2");
+                        });
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.Contract", b =>
                 {
                     b.Property<Guid>("Id")
@@ -98,6 +194,11 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ContractCode")
@@ -119,6 +220,8 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_contracts_payment_terms", "char_length(btrim(payment_terms)) BETWEEN 10 AND 4000");
 
                             t.HasCheckConstraint("ck_contracts_service_terms", "char_length(btrim(service_terms)) BETWEEN 10 AND 4000");
+
+                            t.HasCheckConstraint("ck_contracts_status", "status IN ('Draft', 'Submitted', 'UnderReview', 'RevisionRequested', 'Approved', 'Active', 'Rejected', 'Expired', 'Cancelled')");
 
                             t.HasCheckConstraint("ck_contracts_value", "contract_value > 0");
                         });
@@ -236,6 +339,14 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(50)")
                         .HasColumnName("customer_code");
 
+                    b.Property<string>("LegalRepresentative")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasDefaultValue("")
+                        .HasColumnName("legal_representative");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -276,6 +387,7 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             ContactPhone = "0903123456",
                             CreatedAt = new DateTime(2026, 10, 24, 0, 0, 0, 0, DateTimeKind.Utc),
                             CustomerCode = "KH-ABC-001",
+                            LegalRepresentative = "Nguyễn Quốc Hưng",
                             Status = "Active",
                             TaxCode = "0312345678"
                         },
@@ -289,6 +401,7 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             ContactPhone = "0918234567",
                             CreatedAt = new DateTime(2026, 10, 24, 0, 0, 0, 0, DateTimeKind.Utc),
                             CustomerCode = "KH-ABC-002",
+                            LegalRepresentative = "Phạm Văn Hải",
                             Status = "Active",
                             TaxCode = "0109876543"
                         },
@@ -302,8 +415,180 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             ContactPhone = "0903123457",
                             CreatedAt = new DateTime(2026, 10, 24, 0, 0, 0, 0, DateTimeKind.Utc),
                             CustomerCode = "KH-ABC-004",
+                            LegalRepresentative = "Lê Minh Phát",
                             Status = "Inactive",
                             TaxCode = "0312345689"
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("department");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("EmployeeCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("employee_code");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("full_name");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("password_hash");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("role");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_email");
+
+                    b.HasIndex("EmployeeCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_employee_code");
+
+                    b.HasIndex("Username")
+                        .IsUnique()
+                        .HasDatabaseName("ux_users_username");
+
+                    b.ToTable("users", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_users_full_name", "char_length(btrim(full_name)) BETWEEN 2 AND 150");
+
+                            t.HasCheckConstraint("ck_users_role", "role IN ('Sales', 'Operations', 'Accounting', 'Legal', 'Management', 'Admin')");
+
+                            t.HasCheckConstraint("ck_users_status", "status IN ('Active', 'Locked')");
+
+                            t.HasCheckConstraint("ck_users_username", "char_length(btrim(username)) BETWEEN 3 AND 50");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222201"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Quản trị hệ thống",
+                            Email = "admin@abclogistics.vn",
+                            EmployeeCode = "QT-001",
+                            FullName = "Quản trị hệ thống",
+                            PasswordHash = "AQAAAAIAAYagAAAAEPdFayMPkpUxFsu/JJzc78spIEs5ui9ulzDcpXfvw5Sq7UJhYAuU7/bQvSGGsiQVDA==",
+                            Role = "Admin",
+                            Status = "Active",
+                            Username = "admin"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222202"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Phòng Kinh doanh",
+                            Email = "an.nguyen@abclogistics.vn",
+                            EmployeeCode = "NV-KD-001",
+                            FullName = "Nguyễn Văn An",
+                            PasswordHash = "AQAAAAIAAYagAAAAEEUbFaFWGqZ2/aXuMz8AoYxYCabnx2RkDTWRj5+/txojJIloOIjTDfT8coKGAWbgRQ==",
+                            Role = "Sales",
+                            Status = "Active",
+                            Username = "an.nguyen"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222203"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Phòng Khai thác",
+                            Email = "binh.tran@abclogistics.vn",
+                            EmployeeCode = "NV-KT-001",
+                            FullName = "Trần Quốc Bình",
+                            PasswordHash = "AQAAAAIAAYagAAAAEJDDeW1s6/mBubrFbLtTvaQuQTP5/Mi3p5vlm5sPc1Wx6JYgWX1uFsT+g98DNNiinQ==",
+                            Role = "Operations",
+                            Status = "Active",
+                            Username = "binh.tran"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222204"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Phòng Kế toán",
+                            Email = "chi.le@abclogistics.vn",
+                            EmployeeCode = "NV-KE-001",
+                            FullName = "Lê Thị Mai Chi",
+                            PasswordHash = "AQAAAAIAAYagAAAAEAAaY9K8GuEN+wanmY/SEQJY8ys7M78a30ix4eMNJgqpPqssIFNKJs1wxxTQYKuAxQ==",
+                            Role = "Accounting",
+                            Status = "Active",
+                            Username = "chi.le"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222205"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Phòng Pháp chế",
+                            Email = "dung.pham@abclogistics.vn",
+                            EmployeeCode = "NV-PC-001",
+                            FullName = "Phạm Minh Dũng",
+                            PasswordHash = "AQAAAAIAAYagAAAAEIbBGWgsYGq8o0OCaOP6BPz0Ih92uIBLrb5lcB/qdL/t945o4ZGqeuD1oOnORXVGBg==",
+                            Role = "Legal",
+                            Status = "Active",
+                            Username = "dung.pham"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222206"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Ban Giám đốc",
+                            Email = "huy.vo@abclogistics.vn",
+                            EmployeeCode = "BGD-001",
+                            FullName = "Võ Hoàng Huy",
+                            PasswordHash = "AQAAAAIAAYagAAAAEFrrig5DlfhUcBNN0HK6Yc7Uzhd1+4uLVYsaSodXzH4IrjitoHh000Mr8s72z73F7A==",
+                            Role = "Management",
+                            Status = "Active",
+                            Username = "huy.vo"
                         });
                 });
 

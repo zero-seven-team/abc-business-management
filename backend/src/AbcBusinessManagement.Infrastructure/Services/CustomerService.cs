@@ -27,6 +27,7 @@ public sealed class CustomerService(ApplicationDbContext dbContext) : ICustomerS
                 CustomerCode = x.CustomerCode,
                 CompanyName = x.CompanyName,
                 TaxCode = x.TaxCode,
+                LegalRepresentative = x.LegalRepresentative,
                 ContactPerson = x.ContactPerson,
                 ContactEmail = x.ContactEmail,
                 ContactPhone = x.ContactPhone,

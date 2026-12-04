@@ -15,6 +15,7 @@ public class Contract : BaseEntity
     public string ServiceTerms { get; set; } = string.Empty;
     public string Status { get; set; } = "Draft";
     public string CreatedBy { get; set; } = string.Empty;
+    public string? UpdatedBy { get; set; }
     public Customer Customer { get; set; } = null!;
     public ICollection<ContractAttachment> Attachments { get; set; } = new List<ContractAttachment>();
 }

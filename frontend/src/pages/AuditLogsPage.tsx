@@ -1,0 +1,485 @@
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  History,
+  Loader2,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { getAuditLogs } from '@/services/auditLogService';
+import { extractProblemDetails } from '@/services/apiClient';
+import {
+  AUDIT_ACTION_LABELS,
+  AUDIT_ENTITY_TYPE_LABELS,
+  getAuditActionLabel,
+  getAuditEntityLabel,
+  type AuditLogItem,
+} from '@/types/auditLog';
+import { getRoleMetadata } from '@/types/auth';
+import { cn, formatDateTimeVN } from '@/lib/utils';
+
+function formatJsonPretty(raw?: string | null): string {
+  if (!raw) return '— Không có dữ liệu —';
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+}
+
+function getActionBadgeStyle(action: string): string {
+  switch (action) {
+    case 'CREATE':
+      return 'bg-emerald-50 text-emerald-800';
+    case 'UPDATE':
+      return 'bg-blue-50 text-blue-700';
+    case 'UPLOAD_ATTACHMENT':
+      return 'bg-sky-50 text-sky-800';
+    case 'DELETE_ATTACHMENT':
+      return 'bg-rose-50 text-rose-700';
+    case 'STATUS_CHANGE':
+      return 'bg-amber-50 text-amber-800';
+    case 'LOGIN':
+      return 'bg-violet-50 text-violet-800';
+    default:
+      return 'bg-slate-100 text-slate-700';
+  }
+}
+
+export const AuditLogsPage: React.FC = () => {
+  const [logs, setLogs] = useState<AuditLogItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [entityType, setEntityType] = useState('');
+  const [action, setAction] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+
+    getAuditLogs(
+      {
+        entityType: entityType || undefined,
+        action: action || undefined,
+        search: debouncedSearch || undefined,
+        page,
+        pageSize,
+      },
+      controller.signal
+    )
+      .then((data) => {
+        setLogs(data.items);
+        setTotalItems(data.totalItems);
+        setTotalPages(Math.max(1, data.totalPages));
+      })
+      .catch((err) => {
+        if (axios.isCancel(err)) return;
+        const problem = extractProblemDetails(err);
+        setError(problem.detail || problem.title);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [entityType, action, debouncedSearch, page, pageSize]);
+
+  const hasFilters = Boolean(entityType || action || searchInput.trim());
+  const startItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
+  const endItem = Math.min(page * pageSize, totalItems);
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+            Nhật ký hệ thống
+          </h1>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Theo dõi lịch sử thao tác bất biến trên hợp đồng, khách hàng, người
+            dùng và hoạt động đăng nhập.
+          </p>
+        </div>
+
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-slate-600 whitespace-nowrap">
+          <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+          <span>Chế độ chỉ đọc • Dữ liệu đối soát</span>
+        </span>
+      </div>
+
+      <Card>
+        {/* Filter Toolbar */}
+        <div className="flex flex-col gap-2.5 border-b border-[#E2E8F0] p-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative flex-1 lg:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              type="search"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Tìm mã hồ sơ, người thực hiện, ghi chú..."
+              className="h-9 pl-9 text-xs"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Select
+              aria-label="Lọc theo loại đối tượng"
+              value={entityType}
+              onChange={(e) => {
+                setEntityType(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 w-44 text-xs"
+            >
+              <option value="">Tất cả đối tượng</option>
+              {Object.entries(AUDIT_ENTITY_TYPE_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Lọc theo hành động"
+              value={action}
+              onChange={(e) => {
+                setAction(e.target.value);
+                setPage(1);
+              }}
+              className="h-9 w-48 text-xs"
+            >
+              <option value="">Tất cả hành động</option>
+              {Object.entries(AUDIT_ACTION_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setEntityType('');
+                  setAction('');
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                  setPage(1);
+                }}
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>Xóa bộ lọc</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <CardContent className="p-0">
+          {error ? (
+            <div className="p-5">
+              <Alert variant="danger" title="Không tải được nhật ký hệ thống">
+                {error}
+              </Alert>
+            </div>
+          ) : loading ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8]" />
+              <span>Đang tải dữ liệu nhật ký…</span>
+            </div>
+          ) : logs.length === 0 ? (
+            <div className="space-y-2 py-14 text-center">
+              <History className="mx-auto h-9 w-9 text-slate-300" />
+              <div className="text-sm font-semibold text-slate-700">
+                Chưa có bản ghi nhật ký phù hợp
+              </div>
+              <p className="text-xs text-slate-500">
+                Thử điều chỉnh bộ lọc đối tượng, hành động hoặc từ khóa tra cứu.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
+                        Thời điểm
+                      </th>
+                      <th className="py-2.5 px-3">Người thực hiện &amp; Vai trò</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">
+                        Đối tượng &amp; Mã hồ sơ
+                      </th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Hành động</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">
+                        Trạng thái
+                      </th>
+                      <th className="py-2.5 px-3">Ghi chú</th>
+                      <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                        Chi tiết
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] text-xs">
+                    {logs.map((log) => {
+                      const roleMeta = getRoleMetadata(log.actorRole);
+                      return (
+                        <tr
+                          key={log.id}
+                          className="transition-colors hover:bg-slate-50/80"
+                        >
+                          <td className="py-2.5 pl-5 pr-3 text-slate-600 tabular-nums whitespace-nowrap">
+                            {formatDateTimeVN(log.occurredAt)}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900">
+                              {log.actorName}
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-slate-500">
+                              {roleMeta.label}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <div className="font-semibold text-[#1D4ED8]">
+                              {log.entityCode || '—'}
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-slate-500">
+                              {getAuditEntityLabel(log.entityType)}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span
+                              className={cn(
+                                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                                getActionBadgeStyle(log.action)
+                              )}
+                            >
+                              {getAuditActionLabel(log.action)}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap text-slate-600">
+                            {log.previousStatus || log.newStatus ? (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium">
+                                <span>{log.previousStatus || '—'}</span>
+                                <ArrowRight className="h-3 w-3 text-slate-400" />
+                                <span className="font-semibold text-slate-900">
+                                  {log.newStatus || '—'}
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="text-slate-400">—</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 max-w-xs truncate text-slate-600">
+                            {log.note || '—'}
+                          </td>
+                          <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setSelectedLog(log)}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Xem</span>
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              <div className="flex flex-col gap-3 border-t border-[#E2E8F0] px-5 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+                <div className="whitespace-nowrap">
+                  Hiển thị <strong className="text-slate-900">{startItem}–{endItem}</strong>{' '}
+                  trong tổng số <strong className="text-slate-900">{totalItems}</strong>{' '}
+                  bản ghi
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1.5 whitespace-nowrap">
+                    <span>Số dòng:</span>
+                    <Select
+                      aria-label="Số bản ghi mỗi trang"
+                      value={String(pageSize)}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="h-8 w-16 text-xs"
+                    >
+                      <option value="10">10</option>
+                      <option value="20">20</option>
+                      <option value="50">50</option>
+                    </Select>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={page <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                      <span>Trước</span>
+                    </Button>
+                    <span className="px-2 font-medium text-slate-700 whitespace-nowrap">
+                      Trang {page} / {totalPages}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={page >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      <span>Sau</span>
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Modal Chi tiết Trước / Sau thay đổi */}
+      {selectedLog && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="audit-detail-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-[#1D4ED8]">
+                    {selectedLog.entityCode || selectedLog.entityId}
+                  </span>
+                  <span
+                    className={cn(
+                      'rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                      getActionBadgeStyle(selectedLog.action)
+                    )}
+                  >
+                    {getAuditActionLabel(selectedLog.action)}
+                  </span>
+                </div>
+                <h2
+                  id="audit-detail-title"
+                  className="mt-1 text-base font-bold text-slate-900"
+                >
+                  Chi tiết bản ghi nhật ký —{' '}
+                  {getAuditEntityLabel(selectedLog.entityType)}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setSelectedLog(null)}
+                className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4 p-6 text-xs">
+              <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-3">
+                <div>
+                  <div className="text-slate-500">Người thực hiện</div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {selectedLog.actorName}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    {getRoleMetadata(selectedLog.actorRole).label}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Thời điểm ghi nhận</div>
+                  <div className="mt-0.5 font-semibold text-slate-900 tabular-nums">
+                    {formatDateTimeVN(selectedLog.occurredAt)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-slate-500">Chuyển trạng thái</div>
+                  <div className="mt-0.5 font-semibold text-slate-900">
+                    {selectedLog.previousStatus || '—'} →{' '}
+                    {selectedLog.newStatus || '—'}
+                  </div>
+                </div>
+                {selectedLog.note && (
+                  <div className="sm:col-span-3 border-t border-[#E2E8F0] pt-2.5">
+                    <div className="text-slate-500">Ghi chú</div>
+                    <div className="mt-0.5 text-slate-800">
+                      {selectedLog.note}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <div className="mb-1.5 font-semibold text-slate-700">
+                    Dữ liệu trước thay đổi
+                  </div>
+                  <pre className="max-h-72 overflow-auto rounded-lg border border-[#E2E8F0] bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-200">
+                    {formatJsonPretty(selectedLog.oldValuesJson)}
+                  </pre>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 font-semibold text-slate-700">
+                    Dữ liệu sau thay đổi
+                  </div>
+                  <pre className="max-h-72 overflow-auto rounded-lg border border-[#E2E8F0] bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-emerald-200">
+                    {formatJsonPretty(selectedLog.newValuesJson)}
+                  </pre>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-[#E2E8F0] px-6 py-3.5">
+              <Button size="sm" onClick={() => setSelectedLog(null)}>
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

@@ -10,12 +10,16 @@ const badgeVariants = cva(
       variant: {
         default: 'bg-blue-50 text-blue-700',
         Draft: 'bg-slate-100 text-slate-700',
+        Submitted: 'bg-amber-50 text-amber-800',
         InReview: 'bg-amber-50 text-amber-800',
         UnderReview: 'bg-sky-50 text-sky-800',
+        RevisionRequested: 'bg-rose-50 text-rose-700',
+        NeedsRevision: 'bg-rose-50 text-rose-700',
         Approved: 'bg-emerald-50 text-emerald-800',
         Active: 'bg-green-50 text-green-800',
-        NeedsRevision: 'bg-rose-50 text-rose-700',
         Rejected: 'bg-red-50 text-red-700',
+        Expired: 'bg-slate-200 text-slate-700',
+        Cancelled: 'bg-slate-200 text-slate-700',
         ESign: 'bg-violet-50 text-violet-800',
         Issued: 'bg-sky-50 text-sky-800',
         Locked: 'bg-red-50 text-red-700',
@@ -30,15 +34,45 @@ const badgeVariants = cva(
 
 export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
   Draft: 'Bản nháp',
-  InReview: 'Chờ duyệt',
+  Submitted: 'Đã gửi duyệt',
   UnderReview: 'Đang thẩm định',
-  Approved: 'Đã duyệt',
-  Active: 'Hiệu lực',
-  NeedsRevision: 'Yêu cầu sửa',
+  RevisionRequested: 'Yêu cầu chỉnh sửa',
+  Approved: 'Đã phê duyệt',
+  Active: 'Đang hiệu lực',
   Rejected: 'Từ chối',
-  ESign: 'Đang ký',
-  Issued: 'Đã phát hành',
+  Expired: 'Hết hiệu lực',
+  Cancelled: 'Đã hủy',
 };
+
+export function getContractStatusLabel(status?: string | null): string {
+  if (!status) return 'Không xác định';
+  if (status in CONTRACT_STATUS_LABELS) {
+    return CONTRACT_STATUS_LABELS[status as ContractStatus];
+  }
+  return status;
+}
+
+export function getContractBadgeVariant(
+  status?: string | null
+): BadgeProps['variant'] {
+  const validVariants = [
+    'Draft',
+    'Submitted',
+    'UnderReview',
+    'RevisionRequested',
+    'Approved',
+    'Active',
+    'Rejected',
+    'Expired',
+    'Cancelled',
+    'Locked',
+    'Inactive',
+  ];
+  if (status && validVariants.includes(status)) {
+    return status as BadgeProps['variant'];
+  }
+  return 'default';
+}
 
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,

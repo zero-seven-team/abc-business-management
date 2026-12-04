@@ -1,9 +1,14 @@
 import { apiClient } from '@/services/apiClient';
 import { serializeContractDraft } from '@/lib/contractSchema';
+import type { PagedResult } from '@/types/common';
 import type {
+  ContractDetail,
   ContractDraftResponse,
+  ContractQueryParams,
+  ContractSummary,
   CreateContractDraftRequest,
   Customer,
+  UpdateContractRequest,
   UploadContractAttachmentsResponse,
 } from '@/types/contract';
 
@@ -18,7 +23,42 @@ export async function getActiveCustomers(
   return response.data;
 }
 
-/** Bước 1: POST /api/contracts — tạo hợp đồng Draft, nhận id + contractCode */
+/** GET /api/contracts — danh sách hợp đồng phân trang & bộ lọc */
+export async function getContracts(
+  params: ContractQueryParams = {},
+  signal?: AbortSignal
+): Promise<PagedResult<ContractSummary>> {
+  const response = await apiClient.get<PagedResult<ContractSummary>>(
+    '/contracts',
+    {
+      params: {
+        search: params.search || undefined,
+        customerId: params.customerId || undefined,
+        status: params.status || undefined,
+        page: params.page ?? 1,
+        pageSize: params.pageSize ?? 10,
+        sortBy: params.sortBy || 'createdAt',
+        sortDir: params.sortDir || 'desc',
+      },
+      signal,
+    }
+  );
+  return response.data;
+}
+
+/** GET /api/contracts/{id} — chi tiết hợp đồng và tệp đính kèm */
+export async function getContractById(
+  contractId: string,
+  signal?: AbortSignal
+): Promise<ContractDetail> {
+  const response = await apiClient.get<ContractDetail>(
+    `/contracts/${contractId}`,
+    { signal }
+  );
+  return response.data;
+}
+
+/** POST /api/contracts — tạo hợp đồng Draft, nhận id + contractCode */
 export async function createContractDraft(
   payload: CreateContractDraftRequest
 ): Promise<ContractDraftResponse> {
@@ -26,40 +66,23 @@ export async function createContractDraft(
     '/contracts',
     serializeContractDraft(payload)
   );
-  saveRecentCreatedContract(response.data);
   return response.data;
 }
 
-const RECENT_CREATED_CONTRACTS_KEY = 'abc_recent_created_contracts_v1';
-
-export function saveRecentCreatedContract(contract: ContractDraftResponse): void {
-  try {
-    const existing = loadRecentCreatedContracts().filter(
-      (item) => item.id !== contract.id && item.contractCode !== contract.contractCode
-    );
-    sessionStorage.setItem(
-      RECENT_CREATED_CONTRACTS_KEY,
-      JSON.stringify([contract, ...existing])
-    );
-  } catch {
-    // Bỏ qua lỗi sessionStorage
-  }
-}
-
-export function loadRecentCreatedContracts(): ContractDraftResponse[] {
-  try {
-    const raw = sessionStorage.getItem(RECENT_CREATED_CONTRACTS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as ContractDraftResponse[]) : [];
-  } catch {
-    return [];
-  }
+/** PUT /api/contracts/{id} — cập nhật hợp đồng Draft / RevisionRequested */
+export async function updateContract(
+  contractId: string,
+  payload: UpdateContractRequest
+): Promise<ContractDetail> {
+  const response = await apiClient.put<ContractDetail>(
+    `/contracts/${contractId}`,
+    serializeContractDraft(payload)
+  );
+  return response.data;
 }
 
 /**
- * Bước 2: POST /api/contracts/{id}/attachments — tải một tệp cho hợp đồng đã tạo.
- * Mỗi tệp gửi một request riêng để xác định chính xác tệp nào lỗi và chỉ tải lại tệp đó.
+ * POST /api/contracts/{id}/attachments — tải một tệp cho hợp đồng đã tạo.
  */
 export async function uploadContractAttachment(
   contractId: string,
@@ -73,7 +96,6 @@ export async function uploadContractAttachment(
     `/contracts/${contractId}/attachments`,
     formData,
     {
-      // Ghi đè Content-Type JSON mặc định để trình duyệt tự gắn boundary multipart
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 120000,
       onUploadProgress: (event) => {
@@ -84,4 +106,39 @@ export async function uploadContractAttachment(
     }
   );
   return response.data;
+}
+
+/**
+ * GET /api/contracts/{id}/attachments/{attachmentId}/download — tải xuống tệp đính kèm kèm Bearer Token
+ */
+export async function downloadContractAttachment(
+  contractId: string,
+  attachmentId: string,
+  fallbackFileName: string
+): Promise<void> {
+  const response = await apiClient.get<Blob>(
+    `/contracts/${contractId}/attachments/${attachmentId}/download`,
+    { responseType: 'blob' }
+  );
+
+  const blobUrl = window.URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.download = fallbackFileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+}
+
+/**
+ * DELETE /api/contracts/{id}/attachments/{attachmentId} — xóa tệp đính kèm của hợp đồng
+ */
+export async function deleteContractAttachment(
+  contractId: string,
+  attachmentId: string
+): Promise<void> {
+  await apiClient.delete(
+    `/contracts/${contractId}/attachments/${attachmentId}`
+  );
 }

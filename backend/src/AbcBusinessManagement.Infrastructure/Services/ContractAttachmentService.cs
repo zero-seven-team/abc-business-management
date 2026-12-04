@@ -1,4 +1,5 @@
 using System.Globalization;
+using AbcBusinessManagement.Application.DTOs.AuditLogs;
 using AbcBusinessManagement.Application.DTOs.Contracts;
 using AbcBusinessManagement.Application.Interfaces;
 using AbcBusinessManagement.Domain.Common;
@@ -12,6 +13,8 @@ namespace AbcBusinessManagement.Infrastructure.Services;
 
 public sealed class ContractAttachmentService(
     ApplicationDbContext dbContext,
+    ICurrentUserService currentUserService,
+    IAuditLogService auditLogService,
     ILogger<ContractAttachmentService> logger) : IContractAttachmentService
 {
     private static readonly Dictionary<string, string> CanonicalContentTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -26,15 +29,24 @@ public sealed class ContractAttachmentService(
         IReadOnlyList<AttachmentFileUploadItem> files,
         CancellationToken cancellationToken = default)
     {
-        var contractExists = await dbContext.Contracts
+        var contract = await dbContext.Contracts
             .AsNoTracking()
-            .AnyAsync(x => x.Id == contractId, cancellationToken);
+            .Where(x => x.Id == contractId)
+            .Select(x => new { x.Id, x.ContractCode, x.Status })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (!contractExists)
+        if (contract is null)
         {
             throw new DomainException(
                 "CONTRACT_NOT_FOUND",
                 $"Không tìm thấy hợp đồng với mã định danh '{contractId}' để đính kèm tệp.");
+        }
+
+        if (!ContractStatusConstants.IsEditable(contract.Status))
+        {
+            throw new DomainException(
+                "CONTRACT_EDIT_FORBIDDEN",
+                $"Không thể thêm tệp đính kèm khi hợp đồng đang ở trạng thái '{contract.Status}'. Chỉ cho phép cập nhật tệp khi hợp đồng ở Bản nháp (Draft) hoặc Yêu cầu chỉnh sửa (RevisionRequested).");
         }
 
         if (files is null || files.Count == 0)
@@ -99,6 +111,7 @@ public sealed class ContractAttachmentService(
         Directory.CreateDirectory(physicalFolder);
 
         var uploadedAt = DateTime.UtcNow;
+        var uploadedBy = currentUserService.ActorDisplay;
         var entities = new List<ContractAttachment>(validatedItems.Count);
         var savedPhysicalPaths = new List<string>(validatedItems.Count);
 
@@ -126,38 +139,44 @@ public sealed class ContractAttachmentService(
                     FilePath = $"{relativeFolder}/{storedFileName}",
                     ContentType = contentType,
                     FileSize = item.Length,
-                    UploadedBy = AuditConstants.DefaultActor,
+                    UploadedBy = uploadedBy,
                     UploadedAt = uploadedAt
                 });
             }
 
             dbContext.ContractAttachments.AddRange(entities);
+            auditLogService.AddEntry(new AuditLogEntryInput
+            {
+                EntityType = AuditActionConstants.EntityTypes.Contract,
+                EntityId = contract.Id,
+                EntityCode = contract.ContractCode,
+                Action = AuditActionConstants.Actions.UploadAttachment,
+                PreviousStatus = contract.Status,
+                NewStatus = contract.Status,
+                NewValues = new
+                {
+                    Files = entities.Select(x => new { x.Id, x.FileName, x.FileSize, x.ContentType }).ToList()
+                },
+                Note = $"Tải lên {entities.Count} tệp đính kèm cho hợp đồng {contract.ContractCode}."
+            });
+
             await dbContext.SaveChangesAsync(cancellationToken);
         }
         catch
         {
             foreach (var path in savedPhysicalPaths)
             {
-                try
-                {
-                    if (File.Exists(path))
-                    {
-                        File.Delete(path);
-                    }
-                }
-                catch (Exception cleanupEx)
-                {
-                    logger.LogWarning(cleanupEx, "Failed to clean up file {FilePath} after failed attachment upload", path);
-                }
+                TryDeletePhysicalFile(path);
             }
 
             throw;
         }
 
         logger.LogInformation(
-            "Uploaded {Count} attachment(s) for contract {ContractId}",
+            "Uploaded {Count} attachment(s) for contract {ContractId} by {Actor}",
             entities.Count,
-            contractId);
+            contractId,
+            uploadedBy);
 
         return new UploadContractAttachmentsResponse
         {
@@ -174,6 +193,135 @@ public sealed class ContractAttachmentService(
                 UploadedAt = x.UploadedAt
             }).ToList()
         };
+    }
+
+    public async Task<AttachmentDownloadResult> DownloadAttachmentAsync(
+        Guid contractId,
+        Guid attachmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var attachment = await dbContext.ContractAttachments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == attachmentId && x.ContractId == contractId, cancellationToken);
+
+        if (attachment is null)
+        {
+            throw new DomainException(
+                "ATTACHMENT_NOT_FOUND",
+                $"Không tìm thấy tệp đính kèm '{attachmentId}' thuộc hợp đồng '{contractId}'.");
+        }
+
+        var physicalPath = ResolvePhysicalPath(attachment);
+        if (!File.Exists(physicalPath))
+        {
+            throw new DomainException(
+                "ATTACHMENT_NOT_FOUND",
+                $"Tệp vật lý '{attachment.FileName}' không còn tồn tại trên máy chủ.");
+        }
+
+        var stream = new FileStream(physicalPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return new AttachmentDownloadResult
+        {
+            Content = stream,
+            FileName = attachment.FileName,
+            ContentType = string.IsNullOrWhiteSpace(attachment.ContentType)
+                ? "application/octet-stream"
+                : attachment.ContentType
+        };
+    }
+
+    public async Task DeleteAttachmentAsync(
+        Guid contractId,
+        Guid attachmentId,
+        CancellationToken cancellationToken = default)
+    {
+        var contract = await dbContext.Contracts
+            .AsNoTracking()
+            .Where(x => x.Id == contractId)
+            .Select(x => new { x.Id, x.ContractCode, x.Status })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (contract is null)
+        {
+            throw new DomainException(
+                "CONTRACT_NOT_FOUND",
+                $"Không tìm thấy hợp đồng với mã định danh '{contractId}'.");
+        }
+
+        if (!ContractStatusConstants.IsEditable(contract.Status))
+        {
+            throw new DomainException(
+                "CONTRACT_EDIT_FORBIDDEN",
+                $"Không thể xóa tệp đính kèm khi hợp đồng đang ở trạng thái '{contract.Status}'. Chỉ cho phép cập nhật tệp khi hợp đồng ở Bản nháp (Draft) hoặc Yêu cầu chỉnh sửa (RevisionRequested).");
+        }
+
+        var attachment = await dbContext.ContractAttachments
+            .FirstOrDefaultAsync(x => x.Id == attachmentId && x.ContractId == contractId, cancellationToken);
+
+        if (attachment is null)
+        {
+            throw new DomainException(
+                "ATTACHMENT_NOT_FOUND",
+                $"Không tìm thấy tệp đính kèm '{attachmentId}' thuộc hợp đồng '{contractId}'.");
+        }
+
+        var physicalPath = ResolvePhysicalPath(attachment);
+
+        dbContext.ContractAttachments.Remove(attachment);
+        auditLogService.AddEntry(new AuditLogEntryInput
+        {
+            EntityType = AuditActionConstants.EntityTypes.Contract,
+            EntityId = contract.Id,
+            EntityCode = contract.ContractCode,
+            Action = AuditActionConstants.Actions.DeleteAttachment,
+            PreviousStatus = contract.Status,
+            NewStatus = contract.Status,
+            OldValues = new
+            {
+                attachment.Id,
+                attachment.FileName,
+                attachment.FileSize,
+                attachment.ContentType
+            },
+            Note = $"Xóa tệp đính kèm '{attachment.FileName}' khỏi hợp đồng {contract.ContractCode}."
+        });
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        TryDeletePhysicalFile(physicalPath);
+
+        logger.LogInformation(
+            "Deleted attachment {AttachmentId} ({FileName}) from contract {ContractId}",
+            attachment.Id,
+            attachment.FileName,
+            contractId);
+    }
+
+    private static string ResolvePhysicalPath(ContractAttachment attachment)
+    {
+        var baseRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "uploads", "contracts"));
+        var relative = attachment.FilePath.Replace('/', Path.DirectorySeparatorChar);
+        var fullPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, relative));
+        if (!fullPath.StartsWith(baseRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException("ATTACHMENT_NOT_FOUND", "Đường dẫn tệp đính kèm không hợp lệ.");
+        }
+
+        return fullPath;
+    }
+
+    private void TryDeletePhysicalFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception cleanupEx)
+        {
+            logger.LogWarning(cleanupEx, "Failed to clean up file {FilePath}", path);
+        }
     }
 
     private static string SanitizeFileName(string? rawFileName)

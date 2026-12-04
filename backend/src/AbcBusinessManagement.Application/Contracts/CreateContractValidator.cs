@@ -84,4 +84,37 @@ public static class CreateContractValidator
         }
     }
 
+    public static void Validate(
+        UpdateContractRequest? request,
+        out string trimmedName,
+        out string trimmedPaymentTerms,
+        out string trimmedServiceTerms)
+    {
+        if (request is null)
+        {
+            trimmedName = string.Empty;
+            trimmedPaymentTerms = string.Empty;
+            trimmedServiceTerms = string.Empty;
+            throw new RequestValidationException(new Dictionary<string, string[]>
+            {
+                ["request"] = ["Dữ liệu yêu cầu cập nhật hợp đồng không được để trống."]
+            });
+        }
+
+        Validate(
+            new CreateContractRequest
+            {
+                ContractName = request.ContractName,
+                CustomerId = request.CustomerId,
+                EffectiveFrom = request.EffectiveFrom,
+                EffectiveTo = request.EffectiveTo,
+                ContractValue = request.ContractValue,
+                Currency = request.Currency,
+                PaymentTerms = request.PaymentTerms,
+                ServiceTerms = request.ServiceTerms
+            },
+            out trimmedName,
+            out trimmedPaymentTerms,
+            out trimmedServiceTerms);
+    }
 }

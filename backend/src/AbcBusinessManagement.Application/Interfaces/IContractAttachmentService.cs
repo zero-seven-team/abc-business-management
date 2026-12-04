@@ -8,4 +8,14 @@ public interface IContractAttachmentService
         Guid contractId,
         IReadOnlyList<AttachmentFileUploadItem> files,
         CancellationToken cancellationToken = default);
+
+    Task<AttachmentDownloadResult> DownloadAttachmentAsync(
+        Guid contractId,
+        Guid attachmentId,
+        CancellationToken cancellationToken = default);
+
+    Task DeleteAttachmentAsync(
+        Guid contractId,
+        Guid attachmentId,
+        CancellationToken cancellationToken = default);
 }

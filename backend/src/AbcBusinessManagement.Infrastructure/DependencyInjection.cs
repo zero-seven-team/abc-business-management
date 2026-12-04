@@ -1,4 +1,5 @@
 using AbcBusinessManagement.Application.Interfaces;
+using AbcBusinessManagement.Infrastructure.Authentication;
 using AbcBusinessManagement.Infrastructure.Persistence;
 using AbcBusinessManagement.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,12 @@ public static class DependencyInjection
             options.UseNpgsql(
                 connectionString,
                 npgsqlOptions => npgsqlOptions.MigrationsAssembly(typeof(ApplicationDbContext).Assembly.FullName)));
+
+        services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUserService, CurrentUserService>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
+        services.AddSingleton<IPasswordHashService, PasswordHashService>();
 
         services.AddScoped<IContractService, ContractService>();
         services.AddScoped<ICustomerService, CustomerService>();

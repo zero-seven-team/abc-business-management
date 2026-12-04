@@ -1,5 +1,9 @@
 import axios, { AxiosError } from 'axios';
 import type { ProblemDetailsError } from '@/types/contract';
+import {
+  getStoredAccessToken,
+  notifyAuthRevoked,
+} from '@/services/authStorage';
 
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
@@ -12,6 +16,37 @@ export const apiClient = axios.create({
     Accept: 'application/json',
   },
 });
+
+apiClient.interceptors.request.use((config) => {
+  const token = getStoredAccessToken();
+  if (token) {
+    config.headers = config.headers ?? {};
+    if (!config.headers.Authorization) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError<Partial<ProblemDetailsError>>) => {
+    const status = error.response?.status;
+    const errorCode = error.response?.data?.errorCode;
+    const requestUrl = error.config?.url ?? '';
+    const isLoginRequest = requestUrl.includes('/auth/login');
+
+    if (!isLoginRequest && getStoredAccessToken()) {
+      if (status === 401) {
+        notifyAuthRevoked('expired');
+      } else if (status === 403 && errorCode === 'ACCOUNT_LOCKED') {
+        notifyAuthRevoked('locked');
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 /**
  * Bóc tách lỗi chuẩn RFC 7807 ProblemDetails trả về từ ASP.NET Core Web API
@@ -43,7 +78,7 @@ export function extractProblemDetails(error: unknown): ProblemDetailsError {
         title: 'Không thể kết nối máy chủ',
         status: 503,
         detail:
-          'Không thể kết nối đến hệ thống Backend API. Vui lòng kiểm tra lại dịch vụ máy chủ.',
+          'Không thể kết nối đến hệ thống máy chủ. Vui lòng kiểm tra lại kết nối hoặc dịch vụ.',
       };
     }
 

@@ -45,6 +45,7 @@ import {
   uploadContractAttachment,
 } from '@/services/contractService';
 import { extractProblemDetails } from '@/services/apiClient';
+import { useAuth } from '@/context/AuthContext';
 import type {
   ContractDraftResponse,
   Customer,
@@ -119,6 +120,10 @@ function describeUploadError(problem: ProblemDetailsError): string {
 
 export const CreateContractPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const creatorLabel = user
+    ? `${user.fullName} (${user.employeeCode})`
+    : 'Chuyên viên Kinh doanh';
 
   // ---- Danh sách khách hàng Active ----
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -287,7 +292,10 @@ export const CreateContractPage: React.FC = () => {
       }
     }
 
-    if (problem.errorCode === 'CUSTOMER_NOT_FOUND') {
+    if (
+      problem.errorCode === 'CUSTOMER_NOT_FOUND' ||
+      problem.errorCode === 'CUSTOMER_INACTIVE'
+    ) {
       setError('customerId', {
         type: 'server',
         message: problem.detail ?? problem.title,
@@ -512,8 +520,8 @@ export const CreateContractPage: React.FC = () => {
               <CardTitle className="text-base">Thông tin hợp đồng</CardTitle>
               <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 whitespace-nowrap">
                 {createdContract
-                  ? `Mã HĐ: ${createdContract.contractCode} • Người tạo: Nguyễn Văn An (NV-KD-001)`
-                  : 'Mã HĐ: Tự động cấp khi lưu • Người tạo: Nguyễn Văn An (NV-KD-001)'}
+                  ? `Mã HĐ: ${createdContract.contractCode} • Người tạo: ${createdContract.createdBy}`
+                  : `Mã HĐ: Tự động cấp khi lưu • Người tạo: ${creatorLabel}`}
               </span>
             </CardHeader>
             <CardContent className="space-y-3.5">
@@ -736,6 +744,13 @@ export const CreateContractPage: React.FC = () => {
 
           {createdContract && (
             <>
+              <Button
+                variant="secondary"
+                onClick={() => navigate(`/contracts/${createdContract.id}`)}
+                disabled={isBusy}
+              >
+                Xem chi tiết hợp đồng
+              </Button>
               <Button
                 variant="secondary"
                 onClick={() => navigate('/contracts')}

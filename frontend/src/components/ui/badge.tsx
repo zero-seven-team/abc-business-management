@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import type { ContractStatus } from '@/types/contract';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium transition-colors',
+  'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors',
   {
     variants: {
       variant: {
@@ -18,6 +18,8 @@ const badgeVariants = cva(
         Rejected: 'bg-red-50 text-red-700',
         ESign: 'bg-violet-50 text-violet-800',
         Issued: 'bg-sky-50 text-sky-800',
+        Locked: 'bg-red-50 text-red-700',
+        Inactive: 'bg-slate-100 text-slate-600',
       },
     },
     defaultVariants: {

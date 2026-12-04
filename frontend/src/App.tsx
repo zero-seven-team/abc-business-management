@@ -5,7 +5,12 @@ import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
+import { ContractsListPage } from '@/pages/ContractsListPage';
 import { CreateContractPage } from '@/pages/CreateContractPage';
+import { ContractDetailPage } from '@/pages/ContractDetailPage';
+import { EditContractPage } from '@/pages/EditContractPage';
+import { CustomersPage } from '@/pages/CustomersPage';
+import { AuditLogsPage } from '@/pages/AuditLogsPage';
 import { UsersAdminPage } from '@/pages/UsersAdminPage';
 
 export const App: React.FC = () => {
@@ -24,6 +29,8 @@ export const App: React.FC = () => {
             }
           >
             <Route index element={<DashboardPage />} />
+
+            <Route path="contracts" element={<ContractsListPage />} />
             <Route
               path="contracts/new"
               element={
@@ -32,7 +39,27 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
-            <Route path="contracts" element={<DashboardPage />} />
+            <Route path="contracts/:id" element={<ContractDetailPage />} />
+            <Route
+              path="contracts/:id/edit"
+              element={
+                <ProtectedRoute allowedRoles={['Sales', 'Admin']}>
+                  <EditContractPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route path="customers" element={<CustomersPage />} />
+
+            <Route
+              path="audit-logs"
+              element={
+                <ProtectedRoute allowedRoles={['Management', 'Admin']}>
+                  <AuditLogsPage />
+                </ProtectedRoute>
+              }
+            />
+
             <Route
               path="admin/users"
               element={
@@ -41,6 +68,7 @@ export const App: React.FC = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

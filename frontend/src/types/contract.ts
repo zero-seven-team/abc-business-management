@@ -1,13 +1,29 @@
 export type ContractStatus =
   | 'Draft'
-  | 'InReview'
+  | 'Submitted'
   | 'UnderReview'
+  | 'RevisionRequested'
   | 'Approved'
   | 'Active'
-  | 'NeedsRevision'
   | 'Rejected'
-  | 'ESign'
-  | 'Issued';
+  | 'Expired'
+  | 'Cancelled';
+
+export const CONTRACT_STATUS_LIST: ContractStatus[] = [
+  'Draft',
+  'Submitted',
+  'UnderReview',
+  'RevisionRequested',
+  'Approved',
+  'Active',
+  'Rejected',
+  'Expired',
+  'Cancelled',
+];
+
+export function isContractEditableStatus(status?: string | null): boolean {
+  return status === 'Draft' || status === 'RevisionRequested';
+}
 
 /** Khách hàng trả về từ GET /api/customers */
 export interface Customer {
@@ -15,11 +31,14 @@ export interface Customer {
   customerCode: string;
   companyName: string;
   taxCode: string;
+  legalRepresentative?: string;
   address?: string;
   contactPerson?: string;
   contactEmail?: string;
   contactPhone?: string;
   status: 'Active' | 'Inactive' | string;
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 /** Tệp đính kèm đã lưu ở Backend */
@@ -35,7 +54,6 @@ export interface ContractAttachment {
 
 /**
  * Body của POST /api/contracts.
- * Không có createdBy/status: Backend tự gán người tạo demo và trạng thái Draft.
  */
 export interface CreateContractDraftRequest {
   contractName: string;
@@ -48,8 +66,13 @@ export interface CreateContractDraftRequest {
   serviceTerms: string;
 }
 
-/** Response của POST /api/contracts và GET /api/contracts/{id} */
-export interface ContractDraftResponse {
+/** Body của PUT /api/contracts/{id} */
+export interface UpdateContractRequest extends CreateContractDraftRequest {
+  note?: string;
+}
+
+/** Item trả về từ GET /api/contracts */
+export interface ContractSummary {
   id: string;
   contractCode: string;
   contractName: string;
@@ -60,13 +83,50 @@ export interface ContractDraftResponse {
   effectiveTo: string;
   contractValue: number;
   currency: string;
+  status: ContractStatus;
+  attachmentCount: number;
+  createdBy: string;
+  createdAt: string;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
+/** Response của POST /api/contracts, GET /api/contracts/{id} và PUT /api/contracts/{id} */
+export interface ContractDraftResponse {
+  id: string;
+  contractCode: string;
+  contractName: string;
+  customerId: string;
+  customerCode: string;
+  customerName: string;
+  customerTaxCode?: string;
+  customerLegalRepresentative?: string;
+  customerContactPerson?: string;
+  customerAddress?: string;
+  effectiveFrom: string;
+  effectiveTo: string;
+  contractValue: number;
+  currency: string;
   paymentTerms: string;
   serviceTerms: string;
   status: ContractStatus;
   createdBy: string;
   createdAt: string;
+  updatedBy?: string | null;
   updatedAt?: string | null;
   attachments: ContractAttachment[];
+}
+
+export type ContractDetail = ContractDraftResponse;
+
+export interface ContractQueryParams {
+  search?: string;
+  customerId?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+  sortBy?: 'createdAt' | 'updatedAt' | 'contractValue' | 'effectiveTo' | 'contractCode';
+  sortDir?: 'asc' | 'desc';
 }
 
 /** Response của POST /api/contracts/{id}/attachments */

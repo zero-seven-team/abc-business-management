@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import {
   Plus,
   ClipboardList,
   CalendarClock,
-  PenTool,
+  CheckCircle2,
   FileEdit,
   Calendar,
   Clock,
+  FileText,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,10 +20,17 @@ import {
   CardDescription,
   CardContent,
 } from '@/components/ui/card';
-import { Badge, CONTRACT_STATUS_LABELS } from '@/components/ui/badge';
-import { formatCurrencyVND } from '@/lib/utils';
-import { loadRecentCreatedContracts } from '@/services/contractService';
-import type { ContractStatus } from '@/types/contract';
+import {
+  Badge,
+  getContractBadgeVariant,
+  getContractStatusLabel,
+} from '@/components/ui/badge';
+import { Alert } from '@/components/ui/alert';
+import { useAuth } from '@/context/AuthContext';
+import { getContracts } from '@/services/contractService';
+import { extractProblemDetails } from '@/services/apiClient';
+import { formatCurrencyVND, formatDateVN } from '@/lib/utils';
+import type { ContractSummary } from '@/types/contract';
 
 const VIETNAMESE_WEEKDAYS = [
   'Chủ Nhật',
@@ -40,148 +50,35 @@ function formatVietnameseCurrentDate(date: Date): string {
   return `${weekday}, ${day} tháng ${month} năm ${year}`;
 }
 
-interface RecentRecordItem {
-  code: string;
-  title: string;
-  customerName: string;
-  value: number;
-  status: ContractStatus;
-  updatedAt: string;
+function daysUntilDate(dateStr: string, now: Date): number {
+  const target = new Date(dateStr);
+  if (Number.isNaN(target.getTime())) return Number.POSITIVE_INFINITY;
+  const diffMs = target.getTime() - now.getTime();
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 }
 
-const RECENT_RECORDS: RecentRecordItem[] = [
-  {
-    code: 'HD-2026-092',
-    title: 'Dịch vụ xếp dỡ và lưu kho container năm 2026',
-    customerName: 'Công ty TNHH Vận tải Nam Việt',
-    value: 125000000,
-    status: 'Draft',
-    updatedAt: '03/11/2026',
-  },
-  {
-    code: 'HD-2026-091',
-    title: 'Vận chuyển hàng hóa tuyến Bắc – Nam',
-    customerName: 'Công ty CP Thương mại Minh Phát',
-    value: 280000000,
-    status: 'InReview',
-    updatedAt: '02/11/2026',
-  },
-  {
-    code: 'HD-2026-090',
-    title: 'Dịch vụ kho ngoại quan và phân phối hàng lẻ',
-    customerName: 'Công ty TNHH Xuất nhập khẩu An Phú',
-    value: 145000000,
-    status: 'UnderReview',
-    updatedAt: '02/11/2026',
-  },
-  {
-    code: 'HD-2026-089',
-    title: 'Hợp đồng dịch vụ khai báo hải quan trọn gói',
-    customerName: 'Công ty TNHH Logistics Đông Á',
-    value: 195000000,
-    status: 'Approved',
-    updatedAt: '01/11/2026',
-  },
-  {
-    code: 'HD-2026-088',
-    title: 'Dịch vụ vận chuyển container lạnh xuất khẩu',
-    customerName: 'Công ty TNHH Thủy sản Phương Nam',
-    value: 210000000,
-    status: 'ESign',
-    updatedAt: '01/11/2026',
-  },
-  {
-    code: 'HD-2026-087',
-    title: 'Dịch vụ vận tải container cảng Cát Lái',
-    customerName: 'Công ty CP Sản xuất Đại Dương',
-    value: 360000000,
-    status: 'Active',
-    updatedAt: '31/10/2026',
-  },
-];
-
-interface PriorityTaskItem {
-  code: string;
-  taskTitle: string;
-  deadline: string;
-  status: ContractStatus;
-}
-
-const PRIORITY_TASKS: PriorityTaskItem[] = [
-  {
-    code: 'HD-2026-092',
-    taskTitle: 'Hoàn thiện hồ sơ hợp đồng và trình gửi duyệt',
-    deadline: 'Hôm nay, 11:30',
-    status: 'Draft',
-  },
-  {
-    code: 'HD-2026-086',
-    taskTitle: 'Bổ sung điều khoản dịch vụ theo ý kiến thẩm định',
-    deadline: 'Hôm nay, 15:00',
-    status: 'NeedsRevision',
-  },
-  {
-    code: 'HD-2026-088',
-    taskTitle: 'Rà soát điều khoản thanh toán trước khi ký số',
-    deadline: 'Ngày mai, 10:00',
-    status: 'ESign',
-  },
-];
-
-interface ExpiringContractReminder {
-  code: string;
-  customerName: string;
-  expiryDate: string;
-  remainingLabel: string;
-}
-
-const EXPIRING_REMINDERS: ExpiringContractReminder[] = [
-  {
-    code: 'HD-2025-112',
-    customerName: 'Công ty TNHH Vận tải Nam Việt — Lưu kho bãi container',
-    expiryDate: '10/11/2026',
-    remainingLabel: 'Còn 5 ngày',
-  },
-  {
-    code: 'HD-2025-118',
-    customerName: 'Công ty CP Thương mại Minh Phát — Vận tải đường bộ',
-    expiryDate: '14/11/2026',
-    remainingLabel: 'Còn 9 ngày',
-  },
-  {
-    code: 'HD-2025-124',
-    customerName: 'Công ty TNHH XNK An Phú — Khai báo hải quan định kỳ',
-    expiryDate: '19/11/2026',
-    remainingLabel: 'Còn 14 ngày',
-  },
-  {
-    code: 'HD-2025-131',
-    customerName: 'Công ty TNHH Logistics Đông Á — Xếp dỡ cảng Cát Lái',
-    expiryDate: '25/11/2026',
-    remainingLabel: 'Còn 20 ngày',
-  },
-  {
-    code: 'HD-2025-139',
-    customerName: 'Công ty CP Sản xuất Đại Dương — Vận chuyển nguyên liệu',
-    expiryDate: '02/12/2026',
-    remainingLabel: 'Còn 27 ngày',
-  },
-];
-
-type QuickStatusFilter = 'ALL' | 'Draft' | 'InReview' | 'Active';
+type QuickStatusFilter = 'ALL' | 'Draft' | 'Pending' | 'Active';
 
 const STATUS_FILTER_OPTIONS: { key: QuickStatusFilter; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
   { key: 'Draft', label: 'Bản nháp' },
-  { key: 'InReview', label: 'Chờ duyệt' },
+  { key: 'Pending', label: 'Đang duyệt' },
   { key: 'Active', label: 'Hiệu lực' },
 ];
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { hasRole } = useAuth();
+  const canCreateContract = hasRole('Sales', 'Admin');
+
   const [rightTab, setRightTab] = useState<'priority' | 'reminders'>('priority');
   const [statusFilter, setStatusFilter] = useState<QuickStatusFilter>('ALL');
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
+
+  const [contracts, setContracts] = useState<ContractSummary[]>([]);
+  const [totalContracts, setTotalContracts] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -190,39 +87,87 @@ export const DashboardPage: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
-  const sessionContracts = loadRecentCreatedContracts();
-  const recentCreatedRecords: RecentRecordItem[] = sessionContracts.map((item) => {
-    const d = item.createdAt ? new Date(item.createdAt) : new Date();
-    const formattedDate = Number.isNaN(d.getTime())
-      ? 'Hôm nay'
-      : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-    return {
-      code: item.contractCode,
-      title: item.contractName,
-      customerName: item.customerName,
-      value: Number(item.contractValue),
-      status: item.status ?? 'Draft',
-      updatedAt: formattedDate,
-    };
-  });
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(null);
 
-  const allRecords: RecentRecordItem[] = [
-    ...recentCreatedRecords,
-    ...RECENT_RECORDS.filter(
-      (sample) => !recentCreatedRecords.some((created) => created.code === sample.code)
-    ),
-  ];
+    getContracts(
+      { page: 1, pageSize: 50, sortBy: 'createdAt', sortDir: 'desc' },
+      controller.signal
+    )
+      .then((res) => {
+        setContracts(res.items);
+        setTotalContracts(res.totalItems);
+      })
+      .catch((err) => {
+        if (axios.isCancel(err)) return;
+        const problem = extractProblemDetails(err);
+        setLoadError(problem.detail || problem.title);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
 
-  const draftCount = allRecords.filter((r) => r.status === 'Draft').length;
-  const esignCount = allRecords.filter((r) => r.status === 'ESign').length;
+    return () => controller.abort();
+  }, []);
 
-  const filteredRecords = allRecords.filter((record) => {
-    if (statusFilter === 'ALL') return true;
-    if (statusFilter === 'InReview') {
-      return record.status === 'InReview' || record.status === 'UnderReview';
-    }
-    return record.status === statusFilter;
-  });
+  const draftContracts = useMemo(
+    () => contracts.filter((c) => c.status === 'Draft'),
+    [contracts]
+  );
+
+  const priorityContracts = useMemo(
+    () =>
+      contracts.filter(
+        (c) => c.status === 'Draft' || c.status === 'RevisionRequested'
+      ),
+    [contracts]
+  );
+
+  const activeContracts = useMemo(
+    () =>
+      contracts.filter(
+        (c) => c.status === 'Active' || c.status === 'Approved'
+      ),
+    [contracts]
+  );
+
+  const expiringContracts = useMemo(
+    () =>
+      contracts
+        .map((c) => ({
+          contract: c,
+          daysLeft: daysUntilDate(c.effectiveTo, currentDate),
+        }))
+        .filter(
+          (item) =>
+            item.daysLeft >= 0 &&
+            item.daysLeft <= 30 &&
+            item.contract.status !== 'Cancelled' &&
+            item.contract.status !== 'Expired' &&
+            item.contract.status !== 'Rejected'
+        )
+        .sort((a, b) => a.daysLeft - b.daysLeft),
+    [contracts, currentDate]
+  );
+
+  const filteredRecords = useMemo(() => {
+    return contracts
+      .filter((record) => {
+        if (statusFilter === 'ALL') return true;
+        if (statusFilter === 'Draft') return record.status === 'Draft';
+        if (statusFilter === 'Pending') {
+          return (
+            record.status === 'Submitted' ||
+            record.status === 'UnderReview' ||
+            record.status === 'RevisionRequested'
+          );
+        }
+        return record.status === 'Active' || record.status === 'Approved';
+      })
+      .slice(0, 8);
+  }, [contracts, statusFilter]);
 
   return (
     <div className="space-y-4">
@@ -235,14 +180,16 @@ export const DashboardPage: React.FC = () => {
           </span>
         </div>
 
-        <Button
-          onClick={() => navigate('/contracts/new')}
-          data-testid="btn-create-contract-cta"
-          className="shrink-0 shadow-xs"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Tạo hợp đồng mới</span>
-        </Button>
+        {canCreateContract && (
+          <Button
+            onClick={() => navigate('/contracts/new')}
+            data-testid="btn-create-contract-cta"
+            className="shrink-0 shadow-xs"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Tạo hợp đồng mới</span>
+          </Button>
+        )}
       </div>
 
       {/* 4 KPI Summary Cards */}
@@ -250,18 +197,18 @@ export const DashboardPage: React.FC = () => {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Hồ sơ cần xử lý
+              Tổng số hợp đồng
             </span>
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#1D4ED8]">
               <ClipboardList className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900">
-              {String(PRIORITY_TASKS.length).padStart(2, '0')}
+            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {String(totalContracts).padStart(2, '0')}
             </span>
             <span className="text-xs text-slate-500 whitespace-nowrap">
-              Cần ưu tiên hôm nay
+              Đang quản lý
             </span>
           </div>
         </Card>
@@ -276,8 +223,8 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900">
-              {String(draftCount).padStart(2, '0')}
+            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {String(draftContracts.length).padStart(2, '0')}
             </span>
             <span className="text-xs text-slate-500 whitespace-nowrap">
               Đang soạn thảo
@@ -295,8 +242,8 @@ export const DashboardPage: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900">
-              {String(EXPIRING_REMINDERS.length).padStart(2, '0')}
+            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {String(expiringContracts.length).padStart(2, '0')}
             </span>
             <span className="text-xs text-slate-500 whitespace-nowrap">
               Trong 30 ngày tới
@@ -307,34 +254,40 @@ export const DashboardPage: React.FC = () => {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Hợp đồng chờ ký số
+              Đã duyệt &amp; Hiệu lực
             </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-[#7C3AED]">
-              <PenTool className="h-4 w-4" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#16A34A]">
+              <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900">
-              {String(esignCount).padStart(2, '0')}
+            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {String(activeContracts.length).padStart(2, '0')}
             </span>
             <span className="text-xs text-slate-500 whitespace-nowrap">
-              Chờ hoàn tất ký số
+              Đang triển khai
             </span>
           </div>
         </Card>
       </div>
 
+      {loadError && (
+        <Alert variant="danger" title="Không tải được dữ liệu tổng quan">
+          {loadError}
+        </Alert>
+      )}
+
       {/* Main 2-Column Content Grid (Above the fold at 100% zoom) */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* Left Column (8 cols): Recent Contracts Table */}
         <Card className="lg:col-span-8">
-          <CardHeader className="flex flex-col gap-3 border-b border-[#E2E8F0] py-3.5 px-5 sm:flex-row sm:items-center sm:justify-between">
+          <CardHeader className="flex flex-col gap-3 border-b border-[#E2E8F0] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <CardTitle className="text-base whitespace-nowrap">
                 Hồ sơ hợp đồng gần đây
               </CardTitle>
               <CardDescription className="mt-0.5 text-xs whitespace-nowrap">
-                Danh sách hợp đồng vừa khởi tạo hoặc cập nhật
+                Danh sách hợp đồng mới khởi tạo hoặc vừa cập nhật
               </CardDescription>
             </div>
             <div className="inline-flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
@@ -343,9 +296,9 @@ export const DashboardPage: React.FC = () => {
                   key={option.key}
                   type="button"
                   onClick={() => setStatusFilter(option.key)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all ${
                     statusFilter === option.key
-                      ? 'bg-white text-slate-900 shadow-xs font-semibold'
+                      ? 'bg-white font-semibold text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -356,138 +309,180 @@ export const DashboardPage: React.FC = () => {
           </CardHeader>
 
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
-                      Mã hợp đồng
-                    </th>
-                    <th className="py-2.5 px-3">
-                      Tên hợp đồng &amp; Khách hàng
-                    </th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                      Giá trị (VND)
-                    </th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Trạng thái</th>
-                    <th className="py-2.5 pl-3 pr-5 whitespace-nowrap">
-                      Cập nhật
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-sm">
-                  {filteredRecords.map((record) => (
-                    <tr
-                      key={record.code}
-                      className="hover:bg-slate-50/80 transition-colors"
-                    >
-                      <td className="py-2.5 pl-5 pr-3 font-semibold text-[#1D4ED8] whitespace-nowrap text-xs">
-                        {record.code}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <div className="font-semibold text-slate-900 text-xs">
-                          {record.title}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-slate-500">
-                          {record.customerName}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-3 text-right tabular-nums font-medium text-slate-900 whitespace-nowrap text-xs">
-                        {formatCurrencyVND(record.value)}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
-                        <Badge variant={record.status}>
-                          {CONTRACT_STATUS_LABELS[record.status]}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 pl-3 pr-5 text-xs text-slate-500 whitespace-nowrap">
-                        {record.updatedAt}
-                      </td>
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin text-[#1D4ED8]" />
+                <span>Đang tải dữ liệu hợp đồng…</span>
+              </div>
+            ) : filteredRecords.length === 0 ? (
+              <div className="space-y-2 py-12 text-center">
+                <FileText className="mx-auto h-8 w-8 text-slate-300" />
+                <div className="text-xs font-semibold text-slate-700">
+                  Chưa có hồ sơ hợp đồng trong nhóm trạng thái này.
+                </div>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
+                      <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
+                        Mã hợp đồng
+                      </th>
+                      <th className="py-2.5 px-3">
+                        Tên hợp đồng &amp; Khách hàng
+                      </th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                        Giá trị (VND)
+                      </th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">Trạng thái</th>
+                      <th className="py-2.5 pl-3 pr-5 whitespace-nowrap">
+                        Cập nhật
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] text-sm">
+                    {filteredRecords.map((record) => (
+                      <tr
+                        key={record.id}
+                        onClick={() => navigate(`/contracts/${record.id}`)}
+                        className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                      >
+                        <td className="py-2.5 pl-5 pr-3 text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
+                          <Link
+                            to={`/contracts/${record.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="hover:underline"
+                          >
+                            {record.contractCode}
+                          </Link>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="text-xs font-semibold text-slate-900">
+                            {record.contractName}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500">
+                            {record.customerName}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                          {formatCurrencyVND(record.contractValue)}
+                        </td>
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <Badge variant={getContractBadgeVariant(record.status)}>
+                            {getContractStatusLabel(record.status)}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 pl-3 pr-5 text-xs text-slate-500 whitespace-nowrap">
+                          {formatDateVN(record.updatedAt || record.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
 
         {/* Right Column (4 cols): Priority Action Items & Expiring Contracts */}
-        <Card className="lg:col-span-4 lg:sticky lg:top-6 flex flex-col">
+        <Card className="flex flex-col lg:sticky lg:top-6 lg:col-span-4">
           <div className="border-b border-[#E2E8F0] px-3.5 py-2.5">
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
               <button
                 type="button"
                 onClick={() => setRightTab('priority')}
-                className={`flex items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                   rightTab === 'priority'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Cần xử lý ({PRIORITY_TASKS.length})
+                Cần xử lý ({priorityContracts.length})
               </button>
               <button
                 type="button"
                 onClick={() => setRightTab('reminders')}
-                className={`flex items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                   rightTab === 'reminders'
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Nhắc việc ({EXPIRING_REMINDERS.length})
+                Sắp hết hạn ({expiringContracts.length})
               </button>
             </div>
           </div>
 
           {rightTab === 'priority' ? (
-            <div className="p-3.5 space-y-2.5">
-              {PRIORITY_TASKS.map((item) => (
-                <div
-                  key={item.code}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3 space-y-1.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#1D4ED8] whitespace-nowrap">
-                      {item.code}
-                    </span>
-                    <Badge variant={item.status} className="shrink-0">
-                      {CONTRACT_STATUS_LABELS[item.status]}
-                    </Badge>
-                  </div>
-                  <div className="text-xs font-medium text-slate-800 leading-snug">
-                    {item.taskTitle}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                    <Clock className="h-3 w-3 shrink-0 text-slate-400" />
-                    <span>Hạn xử lý: {item.deadline}</span>
-                  </div>
+            <div className="space-y-2.5 p-3.5">
+              {priorityContracts.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  Hiện không có hợp đồng nào cần hoàn thiện hoặc chỉnh sửa.
                 </div>
-              ))}
+              ) : (
+                priorityContracts.slice(0, 5).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(`/contracts/${item.id}`)}
+                    className="w-full cursor-pointer space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3 text-left transition-colors hover:border-blue-200 hover:bg-blue-50/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#1D4ED8] whitespace-nowrap">
+                        {item.contractCode}
+                      </span>
+                      <Badge
+                        variant={getContractBadgeVariant(item.status)}
+                        className="shrink-0"
+                      >
+                        {getContractStatusLabel(item.status)}
+                      </Badge>
+                    </div>
+                    <div className="text-xs font-medium leading-snug text-slate-800">
+                      {item.contractName}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <Clock className="h-3 w-3 shrink-0 text-slate-400" />
+                      <span>
+                        Cập nhật: {formatDateVN(item.updatedAt || item.createdAt)}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           ) : (
-            <div className="p-3.5 space-y-2">
-              {EXPIRING_REMINDERS.map((item) => (
-                <div
-                  key={item.code}
-                  className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-2.5 space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[#1D4ED8] whitespace-nowrap">
-                      {item.code}
-                    </span>
-                    <Badge variant="InReview" className="shrink-0">
-                      {item.remainingLabel}
-                    </Badge>
-                  </div>
-                  <div className="text-xs font-medium text-slate-800 leading-snug">
-                    {item.customerName}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    Hết hiệu lực: {item.expiryDate} • Liên hệ gia hạn hợp đồng
-                  </div>
+            <div className="space-y-2 p-3.5">
+              {expiringContracts.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  Không có hợp đồng nào hết hiệu lực trong 30 ngày tới.
                 </div>
-              ))}
+              ) : (
+                expiringContracts.slice(0, 5).map(({ contract: item, daysLeft }) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => navigate(`/contracts/${item.id}`)}
+                    className="w-full cursor-pointer space-y-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-2.5 text-left transition-colors hover:border-amber-200 hover:bg-amber-50/30"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#1D4ED8] whitespace-nowrap">
+                        {item.contractCode}
+                      </span>
+                      <Badge variant="Submitted" className="shrink-0">
+                        {daysLeft === 0 ? 'Hết hạn hôm nay' : `Còn ${daysLeft} ngày`}
+                      </Badge>
+                    </div>
+                    <div className="text-xs font-medium leading-snug text-slate-800">
+                      {item.customerName} — {item.contractName}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      Hết hiệu lực: {formatDateVN(item.effectiveTo)}
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           )}
         </Card>

@@ -52,16 +52,31 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             "TOKEN_EXPIRED" => (401, "Phiên đăng nhập đã hết hạn."),
             "ACCOUNT_LOCKED" => (403, "Tài khoản đã bị khóa."),
             "FORBIDDEN" => (403, "Không có quyền truy cập."),
+            "APPROVAL_NOT_ASSIGNEE" => (403, "Không có quyền xử lý bước phê duyệt này."),
             "CUSTOMER_NOT_FOUND" => (404, "Không tìm thấy khách hàng."),
             "CONTRACT_NOT_FOUND" => (404, "Không tìm thấy hợp đồng."),
             "USER_NOT_FOUND" => (404, "Không tìm thấy người dùng."),
             "ATTACHMENT_NOT_FOUND" => (404, "Không tìm thấy tệp đính kèm."),
+            "DOCUMENT_TYPE_NOT_FOUND" => (404, "Không tìm thấy loại hồ sơ."),
+            "WORKFLOW_DEFINITION_NOT_FOUND" => (404, "Không tìm thấy quy trình phê duyệt."),
+            "WORKFLOW_INSTANCE_NOT_FOUND" => (404, "Không tìm thấy phiên phê duyệt."),
             "CUSTOMER_INACTIVE" => (422, "Khách hàng không đủ điều kiện lập hợp đồng."),
             "CONTRACT_EDIT_FORBIDDEN" => (422, "Hợp đồng không ở trạng thái cho phép chỉnh sửa."),
             "SELF_LOCK_FORBIDDEN" => (422, "Không thể tự khóa tài khoản đang đăng nhập."),
+            "INVALID_WORKFLOW_STEPS" => (422, "Cấu hình các bước phê duyệt không hợp lệ."),
+            "INVALID_STEP_ASSIGNEE" => (422, "Người phê duyệt được phân công không hợp lệ."),
+            "CONTRACT_SUBMIT_FORBIDDEN" => (422, "Hợp đồng không đủ điều kiện gửi duyệt."),
+            "CONTRACT_ATTACHMENT_REQUIRED" => (422, "Hợp đồng chưa có tệp đính kèm."),
+            "CONTRACT_REJECTED_IMMUTABLE" => (422, "Hợp đồng đã bị từ chối không thể chỉnh sửa hoặc gửi duyệt lại."),
+            "CONTRACT_CLONE_FORBIDDEN" => (422, "Hợp đồng không ở trạng thái cho phép nhân bản."),
+            "COMMENT_REQUIRED" => (422, "Thiếu lý do bắt buộc khi xử lý phê duyệt."),
             "CONTRACT_CODE_CONFLICT" => (409, "Xung đột cấp mã hợp đồng."),
             "CUSTOMER_CODE_EXISTS" => (409, "Mã khách hàng đã tồn tại."),
             "USER_CONFLICT" => (409, "Thông tin tài khoản đã tồn tại."),
+            "DOCUMENT_TYPE_CODE_EXISTS" => (409, "Mã loại hồ sơ đã tồn tại."),
+            "WORKFLOW_ALREADY_IN_PROGRESS" => (409, "Hồ sơ đang trong quy trình phê duyệt."),
+            "APPROVAL_STEP_NOT_ACTIONABLE" => (409, "Bước phê duyệt không ở trạng thái có thể xử lý."),
+            "CONCURRENCY_CONFLICT" => (409, "Xung đột cập nhật dữ liệu đồng thời."),
             "INVALID_ATTACHMENT" => (400, "Tệp đính kèm không hợp lệ."),
             _ => (422, "Yêu cầu không đáp ứng quy tắc nghiệp vụ.")
         };
@@ -73,12 +88,23 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             Detail = exception.Message,
             Extensions = { ["errorCode"] = exception.ErrorCode }
         };
-        if (exception.ErrorCode is "CUSTOMER_INACTIVE" or "INVALID_ATTACHMENT" or "CUSTOMER_CODE_EXISTS")
+        if (exception.ErrorCode is
+            "CUSTOMER_INACTIVE" or
+            "INVALID_ATTACHMENT" or
+            "CUSTOMER_CODE_EXISTS" or
+            "DOCUMENT_TYPE_CODE_EXISTS" or
+            "COMMENT_REQUIRED" or
+            "INVALID_WORKFLOW_STEPS" or
+            "CONTRACT_ATTACHMENT_REQUIRED")
         {
             var field = exception.ErrorCode switch
             {
                 "CUSTOMER_INACTIVE" => "customerId",
                 "CUSTOMER_CODE_EXISTS" => "customerCode",
+                "DOCUMENT_TYPE_CODE_EXISTS" => "code",
+                "COMMENT_REQUIRED" => "comment",
+                "INVALID_WORKFLOW_STEPS" => "steps",
+                "CONTRACT_ATTACHMENT_REQUIRED" => "attachments",
                 _ => "files"
             };
             problem.Extensions["errors"] = new Dictionary<string, string[]>

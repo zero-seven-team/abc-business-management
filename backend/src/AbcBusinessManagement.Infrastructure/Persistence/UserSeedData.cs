@@ -92,6 +92,19 @@ internal static class UserSeedData
             Department = "Ban Giám đốc",
             Status = User.ActiveStatus,
             CreatedAt = SeedDate
+        },
+        new()
+        {
+            Id = Guid.Parse("22222222-2222-2222-2222-222222222207"),
+            EmployeeCode = "BGD-002",
+            Username = "lan.nguyen",
+            FullName = "Nguyễn Thị Lan",
+            Email = "lan.nguyen@abclogistics.vn",
+            PasswordHash = "AQAAAAIAAYagAAAAEFrrig5DlfhUcBNN0HK6Yc7Uzhd1+4uLVYsaSodXzH4IrjitoHh000Mr8s72z73F7A==",
+            Role = RoleConstants.Management,
+            Department = "Ban Giám đốc",
+            Status = User.ActiveStatus,
+            CreatedAt = SeedDate
         }
     ];
 }

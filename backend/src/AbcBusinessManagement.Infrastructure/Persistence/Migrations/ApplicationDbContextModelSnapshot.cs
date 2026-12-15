@@ -421,6 +421,126 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.DocumentType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("CodePrefix")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code_prefix");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("name");
+
+                    b.Property<bool>("RequiresApproval")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("requires_approval");
+
+                    b.Property<bool>("RequiresESign")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("requires_esign");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_document_types_code");
+
+                    b.ToTable("document_types", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_types_code", "char_length(btrim(code)) BETWEEN 2 AND 50");
+
+                            t.HasCheckConstraint("ck_document_types_code_prefix", "char_length(btrim(code_prefix)) BETWEEN 1 AND 20");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("33333333-3333-3333-3333-333333333301"),
+                            Code = "CONTRACT",
+                            CodePrefix = "HD",
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Hợp đồng cung cấp dịch vụ vận tải, kho bãi, bốc xếp và khai thác cảng.",
+                            IsActive = true,
+                            Name = "Hợp đồng dịch vụ",
+                            RequiresApproval = true,
+                            RequiresESign = true
+                        },
+                        new
+                        {
+                            Id = new Guid("33333333-3333-3333-3333-333333333302"),
+                            Code = "ADDENDUM",
+                            CodePrefix = "PL",
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Phụ lục điều chỉnh đơn giá, gia hạn hoặc bổ sung điều khoản của hợp đồng đang hiệu lực.",
+                            IsActive = true,
+                            Name = "Phụ lục hợp đồng",
+                            RequiresApproval = true,
+                            RequiresESign = true
+                        },
+                        new
+                        {
+                            Id = new Guid("33333333-3333-3333-3333-333333333303"),
+                            Code = "PRICE_LIST",
+                            CodePrefix = "BG",
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Bảng giá cước dịch vụ áp dụng theo khách hàng, hợp đồng và thời gian hiệu lực.",
+                            IsActive = true,
+                            Name = "Bảng giá dịch vụ",
+                            RequiresApproval = true,
+                            RequiresESign = false
+                        },
+                        new
+                        {
+                            Id = new Guid("33333333-3333-3333-3333-333333333304"),
+                            Code = "PAYMENT_STATEMENT",
+                            CodePrefix = "BTT",
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Bảng tính phí và đối chiếu thanh toán theo kỳ dựa trên hợp đồng, bảng giá và sản lượng thực tế.",
+                            IsActive = true,
+                            Name = "Bảng thanh toán",
+                            RequiresApproval = true,
+                            RequiresESign = true
+                        });
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -589,6 +709,381 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             Role = "Management",
                             Status = "Active",
                             Username = "huy.vo"
+                        },
+                        new
+                        {
+                            Id = new Guid("22222222-2222-2222-2222-222222222207"),
+                            CreatedAt = new DateTime(2026, 11, 6, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Department = "Ban Giám đốc",
+                            Email = "lan.nguyen@abclogistics.vn",
+                            EmployeeCode = "BGD-002",
+                            FullName = "Nguyễn Thị Lan",
+                            PasswordHash = "AQAAAAIAAYagAAAAEFrrig5DlfhUcBNN0HK6Yc7Uzhd1+4uLVYsaSodXzH4IrjitoHh000Mr8s72z73F7A==",
+                            Role = "Management",
+                            Status = "Active",
+                            Username = "lan.nguyen"
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("DocumentTypeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_type_id");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentTypeId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_workflow_definitions_active_doc_type")
+                        .HasFilter("is_active = true");
+
+                    b.HasIndex("DocumentTypeId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ux_workflow_definitions_doc_type_version");
+
+                    b.ToTable("workflow_definitions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_workflow_definitions_version", "version >= 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("44444444-4444-4444-4444-444444444401"),
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedBy = "QT-001 | Quản trị hệ thống",
+                            Description = "Quy trình 2 bước mặc định: Phòng Pháp chế rà soát điều khoản, sau đó Ban Giám đốc phê duyệt.",
+                            DocumentTypeId = new Guid("33333333-3333-3333-3333-333333333301"),
+                            IsActive = true,
+                            Name = "Quy trình phê duyệt hợp đồng tiêu chuẩn",
+                            Version = 1
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowInstance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<int>("CurrentStepOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("current_step_order");
+
+                    b.Property<string>("DocumentCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("document_code");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<string>("DocumentTitle")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("document_title");
+
+                    b.Property<string>("DocumentTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("document_type_code");
+
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("idempotency_key");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("InProgress")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("SubmittedByName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("submitted_by_name");
+
+                    b.Property<Guid>("SubmittedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by_user_id");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkflowDefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workflow_definition_id");
+
+                    b.Property<int>("WorkflowDefinitionVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("workflow_definition_version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex("WorkflowDefinitionId");
+
+                    b.HasIndex("DocumentTypeCode", "DocumentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_workflow_instances_active_document")
+                        .HasFilter("status = 'InProgress'");
+
+                    b.HasIndex("DocumentTypeCode", "DocumentId", "IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("ux_workflow_instances_idempotency")
+                        .HasFilter("idempotency_key IS NOT NULL");
+
+                    b.HasIndex("DocumentTypeCode", "DocumentId", "SubmittedAt")
+                        .HasDatabaseName("ix_workflow_instances_document");
+
+                    b.ToTable("workflow_instances", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_workflow_instances_current_step_order", "current_step_order >= 1");
+
+                            t.HasCheckConstraint("ck_workflow_instances_status", "status IN ('InProgress', 'Approved', 'Rejected', 'RevisionRequested', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowStepDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AllowReassign")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("allow_reassign");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("DefaultAssigneeUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("default_assignee_user_id");
+
+                    b.Property<string>("RequiredRole")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("required_role");
+
+                    b.Property<string>("StepName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("step_name");
+
+                    b.Property<int>("StepOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("step_order");
+
+                    b.Property<Guid>("WorkflowDefinitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workflow_definition_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DefaultAssigneeUserId");
+
+                    b.HasIndex("WorkflowDefinitionId", "StepOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_workflow_step_definitions_order");
+
+                    b.ToTable("workflow_step_definitions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_workflow_step_definitions_order", "step_order >= 1");
+
+                            t.HasCheckConstraint("ck_workflow_step_definitions_role", "required_role IN ('Sales', 'Operations', 'Accounting', 'Legal', 'Management', 'Admin')");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555501"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222205"),
+                            RequiredRole = "Legal",
+                            StepName = "Rà soát pháp chế",
+                            StepOrder = 1,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444401")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555502"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222206"),
+                            RequiredRole = "Management",
+                            StepName = "Phê duyệt Ban Giám đốc",
+                            StepOrder = 2,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444401")
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowStepInstance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ActedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("acted_at");
+
+                    b.Property<string>("ActedByName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("acted_by_name");
+
+                    b.Property<Guid?>("ActedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acted_by_user_id");
+
+                    b.Property<string>("AssigneeName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("assignee_name");
+
+                    b.Property<Guid>("AssigneeUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignee_user_id");
+
+                    b.Property<string>("Comment")
+                        .HasColumnType("text")
+                        .HasColumnName("comment");
+
+                    b.Property<string>("Decision")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("RequiredRole")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("required_role");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Pending")
+                        .HasColumnName("status");
+
+                    b.Property<string>("StepName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("step_name");
+
+                    b.Property<int>("StepOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("step_order");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version");
+
+                    b.Property<Guid>("WorkflowInstanceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workflow_instance_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActedByUserId");
+
+                    b.HasIndex("AssigneeUserId", "Status")
+                        .HasDatabaseName("ix_workflow_step_instances_assignee_status");
+
+                    b.HasIndex("WorkflowInstanceId", "StepOrder")
+                        .IsUnique()
+                        .HasDatabaseName("ux_workflow_step_instances_order");
+
+                    b.ToTable("workflow_step_instances", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_workflow_step_instances_order", "step_order >= 1");
+
+                            t.HasCheckConstraint("ck_workflow_step_instances_role", "required_role IN ('Sales', 'Operations', 'Accounting', 'Legal', 'Management', 'Admin')");
+
+                            t.HasCheckConstraint("ck_workflow_step_instances_status", "status IN ('Pending', 'InProgress', 'Approved', 'Rejected', 'RevisionRequested', 'Skipped')");
                         });
                 });
 
@@ -614,6 +1109,80 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("Contract");
                 });
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.DocumentType", "DocumentType")
+                        .WithMany("WorkflowDefinitions")
+                        .HasForeignKey("DocumentTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DocumentType");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowInstance", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.User", "SubmittedByUser")
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", "WorkflowDefinition")
+                        .WithMany()
+                        .HasForeignKey("WorkflowDefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SubmittedByUser");
+
+                    b.Navigation("WorkflowDefinition");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowStepDefinition", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.User", "DefaultAssigneeUser")
+                        .WithMany()
+                        .HasForeignKey("DefaultAssigneeUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", "WorkflowDefinition")
+                        .WithMany("Steps")
+                        .HasForeignKey("WorkflowDefinitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("DefaultAssigneeUser");
+
+                    b.Navigation("WorkflowDefinition");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowStepInstance", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.User", "ActedByUser")
+                        .WithMany()
+                        .HasForeignKey("ActedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.User", "AssigneeUser")
+                        .WithMany()
+                        .HasForeignKey("AssigneeUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.WorkflowInstance", "WorkflowInstance")
+                        .WithMany("Steps")
+                        .HasForeignKey("WorkflowInstanceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ActedByUser");
+
+                    b.Navigation("AssigneeUser");
+
+                    b.Navigation("WorkflowInstance");
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.Contract", b =>
                 {
                     b.Navigation("Attachments");
@@ -622,6 +1191,21 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.Customer", b =>
                 {
                     b.Navigation("Contracts");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.DocumentType", b =>
+                {
+                    b.Navigation("WorkflowDefinitions");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", b =>
+                {
+                    b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowInstance", b =>
+                {
+                    b.Navigation("Steps");
                 });
 #pragma warning restore 612, 618
         }

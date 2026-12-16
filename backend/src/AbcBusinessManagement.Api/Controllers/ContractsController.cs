@@ -1,9 +1,11 @@
 using AbcBusinessManagement.Application.Common.Models;
 using AbcBusinessManagement.Application.DTOs.Contracts;
+using AbcBusinessManagement.Application.DTOs.Workflows;
 using AbcBusinessManagement.Application.Interfaces;
 using AbcBusinessManagement.Domain.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace AbcBusinessManagement.Api.Controllers;
 
@@ -144,5 +146,44 @@ public sealed class ContractsController(
     {
         await contractAttachmentService.DeleteAttachmentAsync(id, attachmentId, cancellationToken);
         return NoContent();
+    }
+
+    [HttpPost("{id:guid}/submit")]
+    [Authorize(Roles = RoleConstants.SalesOrAdmin)]
+    [ProducesResponseType(typeof(SubmitContractResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(SubmitContractResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Submit(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] SubmitContractRequest? request = null,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await contractService.SubmitAsync(id, request, idempotencyKey, cancellationToken);
+        if (result.IsIdempotentReplay)
+        {
+            return Ok(result);
+        }
+
+        return Created($"/api/approvals/instances/{result.WorkflowInstance.Id}", result);
+    }
+
+    [HttpPost("{id:guid}/clone")]
+    [Authorize(Roles = RoleConstants.SalesOrAdmin)]
+    [ProducesResponseType(typeof(ContractDetailResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Clone(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var cloned = await contractService.CloneAsync(id, cancellationToken);
+        return Created($"/api/contracts/{cloned.Id}", cloned);
     }
 }

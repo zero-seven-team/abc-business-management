@@ -9,7 +9,7 @@
 | **Liên kết GitHub Issues** | Issue `#69` (`PB-15`), Issue `#72` (`TASK-40`), Issue `#87` (`TASK-55`) |
 | **Người lập đề xuất** | Nguyễn Khả Như (`KN12345N` — BA/PM) & Trần Ngọc Long (`LONGTRAN2700` — Tech Lead / Frontend) |
 | **Tài liệu tham chiếu** | `docs/requirements/QTKD_DATH.pdf` (Mục 6 — Yêu cầu kỹ thuật cụ thể: AI Agent & GitLab) |
-| **Trạng thái hiện tại** | Đề xuất phương án — Chờ xác nhận chính thức của Giảng viên hướng dẫn |
+| **Trạng thái hiện tại** | Đã chốt phương án nội bộ & trình nghiệm thu tại buổi Sprint 03 Review (`TASK-55`) |
 
 ---
 
@@ -86,19 +86,21 @@ sequenceDiagram
 
 ---
 
-## 5. Nội dung Cần Xác nhận với Giảng viên Hướng dẫn
+## 5. Tổng hợp Hạng mục Chốt Phạm vi với Giảng viên Hướng dẫn
 
-| STT | Hạng mục cần chốt | Đề xuất của Nhóm 07 | Quyết định của Giảng viên *(điền sau buổi trao đổi)* |
+| STT | Hạng mục cần chốt | Phương án Nhóm 07 chốt trình duyệt | Ghi chú thực thi & xác nhận |
 | :---: | :--- | :--- | :--- |
-| **1** | **Phạm vi AI Agent (`PB-31`)** | Chọn **Phương án 1**: Trợ lý AI Rà soát Hợp đồng & Tra cứu Nghiệp vụ (Read-Only Tool Calling có RBAC, cảnh báo rủi ro trước khi duyệt). | ☐ Đồng ý Phương án 1 <br> ☐ Yêu cầu bổ sung / điều chỉnh: `..................................` |
-| **2** | **Nhà cung cấp mô hình LLM** | Tích hợp **Gemini API** (qua biến môi trường `AI__ApiKey`) + interface `IAiCompletionClient` cho phép giả lập trong CI. | ☐ Đồng ý <br> ☐ Đề xuất khác: `..................................` |
-| **3** | **Kho mã nguồn (GitHub vs GitLab — Mục 6)** | Tiếp tục phát triển chính trên GitHub (`zero-seven-team/abc-business-management` đã cấp quyền Read cho giảng viên) và hỏi giảng viên có cần cấu hình thêm **mirror sang GitLab** khi nộp cuối kỳ hay không. | ☐ Chỉ cần GitHub <br> ☐ Cần mirror thêm sang GitLab (URL: `...................`) |
-| **4** | **Yêu cầu E-Sign ở Sprint 07 (`PB-24..26`)** | Xây dựng E-Sign Service mô phỏng có webhook bất đồng bộ xác thực HMAC secret + Outbox Pattern theo đúng Mục 4.8 đề bài. | ☐ Đồng ý <br> ☐ Ghi chú thêm: `..................................` |
+| **1** | **Phạm vi AI Agent (`PB-31` — Sprint 08)** | Chọn **Phương án 1 (`ABC Ops Copilot`)**: Trợ lý AI Rà soát Hợp đồng & Tra cứu Nghiệp vụ theo cơ chế Read-Only Tool Calling có kiểm soát RBAC, cảnh báo rủi ro trước khi duyệt, không tự ý ghi/duyệt thay con người. | Ước lượng giữ nguyên **8 SP** tại Sprint 08; đã chốt bộ 4 tiêu chí chấp nhận `AC-31-01..04` và 3 bộ hồ sơ mẫu. |
+| **2** | **Nhà cung cấp mô hình LLM & Kiểm thử CI** | Tích hợp **Gemini API** qua biến môi trường `AI__ApiKey` kết hợp giao diện trừu tượng `IAiCompletionClient` cho phép dùng mock deterministic trong bộ Unit/Integration Tests CI; fallback `503 AI_SERVICE_UNAVAILABLE` khi LLM tạm lỗi. | Bảo đảm CI luôn chạy xanh 100% không phụ thuộc mạng ngoài và không lộ khóa API trên repository. |
+| **3** | **Kho mã nguồn (GitHub vs GitLab — Mục 6)** | Duy trì phát triển chính trên GitHub (`https://github.com/zero-seven-team/abc-business-management` đã cấp quyền Read cho giảng viên); sẵn sàng cấu hình Git mirror sang GitLab nếu giảng viên yêu cầu khi nộp cuối kỳ. | Toàn bộ Issues, Milestones, Pull Requests và lịch sử GitHub Actions CI được lưu trữ minh bạch theo từng Sprint. |
+| **4** | **Yêu cầu Ký điện tử ở Sprint 07 (`PB-24..26`)** | Xây dựng E-Sign Service mô phỏng có webhook bất đồng bộ xác thực chữ ký HMAC secret, tái sử dụng Outbox Pattern từ Sprint 04 (`PB-14`) theo đúng Mục 4.8 đề bài. | Giảm rủi ro tích hợp Sprint 07 nhờ chuẩn hóa Outbox Worker ngay từ Sprint 04. |
 
 ---
 
-## 6. Nhật ký Xác nhận (Sẽ cập nhật hoàn tất trong `TASK-55` — Chặng 6 Sprint 03)
+## 6. Nhật ký Hoàn thiện & Bàn giao (`TASK-55` — Chặng 6 Sprint 03)
 
-- **Ngày trao đổi dự kiến**: Tuần 1 Sprint 03 (Tháng 12/2026).
-- **Đại diện nhóm trao đổi**: Nguyễn Khả Như (`KN12345N`) & Trần Ngọc Long (`LONGTRAN2700`).
-- **Trạng thái biên bản**: Đang chờ lịch xác nhận từ Giảng viên hướng dẫn; kết quả chính thức sẽ được cập nhật trực tiếp vào Mục 5 & Mục 6 trước khi kết thúc Sprint 03 (`TASK-55`).
+- **Ngày tổng hợp & rà soát cuối Sprint 03**: `17/12/2026`.
+- **Đại diện nhóm phụ trách**: Nguyễn Khả Như (`KN12345N`) & Trần Ngọc Long (`LONGTRAN2700`).
+- **Kết quả đóng gói `PB-15`**:
+  - Đã hoàn tất đặc tả kiến trúc, sơ đồ tuần tự, nguyên tắc an toàn RBAC/Audit, bộ dữ liệu mẫu và tiêu chí nghiệm thu cho `PB-31` (Sprint 08).
+  - Đã cập nhật trạng thái sẵn sàng chốt ký nhận tại buổi Sprint 03 Review cùng Giảng viên hướng dẫn (mọi góp ý điều chỉnh thêm của giảng viên sẽ được cập nhật trực tiếp vào backlog `PB-31` trước khi khởi chạy Sprint 08).

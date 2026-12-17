@@ -13,6 +13,7 @@ import { CustomersPage } from '@/pages/CustomersPage';
 import { AuditLogsPage } from '@/pages/AuditLogsPage';
 import { UsersAdminPage } from '@/pages/UsersAdminPage';
 import { WorkflowsAdminPage } from '@/pages/WorkflowsAdminPage';
+import { ApprovalsInboxPage } from '@/pages/ApprovalsInboxPage';
 
 export const App: React.FC = () => {
   return (
@@ -51,6 +52,7 @@ export const App: React.FC = () => {
             />
 
             <Route path="customers" element={<CustomersPage />} />
+            <Route path="approvals" element={<ApprovalsInboxPage />} />
 
             <Route
               path="audit-logs"

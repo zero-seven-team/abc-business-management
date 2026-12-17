@@ -7,6 +7,7 @@ import {
   Clock,
   FileText,
   Loader2,
+  ArrowUpRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,9 +24,11 @@ import {
 import { Alert } from '@/components/ui/alert';
 import { useAuth } from '@/context/AuthContext';
 import { getContracts } from '@/services/contractService';
+import { getPendingApprovals } from '@/services/approvalService';
 import { extractProblemDetails } from '@/services/apiClient';
 import { formatCurrencyVND, formatDateVN } from '@/lib/utils';
 import type { ContractSummary } from '@/types/contract';
+import type { PendingApprovalItem } from '@/types/workflow';
 
 const VIETNAMESE_WEEKDAYS = [
   'Chủ Nhật',
@@ -58,7 +61,7 @@ const STATUS_FILTER_OPTIONS: { key: QuickStatusFilter; label: string }[] = [
   { key: 'ALL', label: 'Tất cả' },
   { key: 'Draft', label: 'Bản nháp' },
   { key: 'Pending', label: 'Đang duyệt' },
-  { key: 'Active', label: 'Hiệu lực' },
+  { key: 'Active', label: 'Đã duyệt' },
 ];
 
 export const DashboardPage: React.FC = () => {
@@ -72,6 +75,8 @@ export const DashboardPage: React.FC = () => {
 
   const [contracts, setContracts] = useState<ContractSummary[]>([]);
   const [totalContracts, setTotalContracts] = useState(0);
+  const [pendingApprovals, setPendingApprovals] = useState<PendingApprovalItem[]>([]);
+  const [totalPendingApprovals, setTotalPendingApprovals] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -87,13 +92,26 @@ export const DashboardPage: React.FC = () => {
     setLoading(true);
     setLoadError(null);
 
-    getContracts(
-      { page: 1, pageSize: 50, sortBy: 'createdAt', sortDir: 'desc' },
-      controller.signal
-    )
-      .then((res) => {
-        setContracts(res.items);
-        setTotalContracts(res.totalItems);
+    Promise.all([
+      getContracts(
+        { page: 1, pageSize: 50, sortBy: 'createdAt', sortDir: 'desc' },
+        controller.signal
+      ),
+      getPendingApprovals({ page: 1, pageSize: 10 }, controller.signal).catch(
+        () => ({
+          items: [] as PendingApprovalItem[],
+          page: 1,
+          pageSize: 10,
+          totalItems: 0,
+          totalPages: 1,
+        })
+      ),
+    ])
+      .then(([contractsRes, pendingRes]) => {
+        setContracts(contractsRes.items);
+        setTotalContracts(contractsRes.totalItems);
+        setPendingApprovals(pendingRes.items);
+        setTotalPendingApprovals(pendingRes.totalItems);
       })
       .catch((err) => {
         if (axios.isCancel(err)) return;
@@ -107,12 +125,7 @@ export const DashboardPage: React.FC = () => {
     return () => controller.abort();
   }, []);
 
-  const draftContracts = useMemo(
-    () => contracts.filter((c) => c.status === 'Draft'),
-    [contracts]
-  );
-
-  const priorityContracts = useMemo(
+  const editableContracts = useMemo(
     () =>
       contracts.filter(
         (c) => c.status === 'Draft' || c.status === 'RevisionRequested'
@@ -147,6 +160,47 @@ export const DashboardPage: React.FC = () => {
     [contracts, currentDate]
   );
 
+  const priorityItems = useMemo(() => {
+    const items: Array<{
+      key: string;
+      code: string;
+      title: string;
+      statusLabel: string;
+      badgeVariant: 'Submitted' | 'Draft' | 'RevisionRequested';
+      meta: string;
+      to: string;
+    }> = [];
+
+    for (const pending of pendingApprovals) {
+      items.push({
+        key: `pending-${pending.stepInstanceId}`,
+        code: pending.documentCode,
+        title: pending.documentTitle,
+        statusLabel: `Bước ${pending.stepOrder}/${pending.totalSteps} · Chờ duyệt`,
+        badgeVariant: 'Submitted',
+        meta: `${pending.stepName} · ${formatDateVN(pending.submittedAt)}`,
+        to: `/contracts/${pending.documentId}`,
+      });
+    }
+
+    if (canCreateContract) {
+      for (const draft of editableContracts) {
+        items.push({
+          key: `edit-${draft.id}`,
+          code: draft.contractCode,
+          title: draft.contractName,
+          statusLabel: getContractStatusLabel(draft.status),
+          badgeVariant:
+            draft.status === 'RevisionRequested' ? 'RevisionRequested' : 'Draft',
+          meta: formatDateVN(draft.updatedAt || draft.createdAt),
+          to: `/contracts/${draft.id}`,
+        });
+      }
+    }
+
+    return items;
+  }, [pendingApprovals, canCreateContract, editableContracts]);
+
   const filteredRecords = useMemo(() => {
     return contracts
       .filter((record) => {
@@ -173,7 +227,10 @@ export const DashboardPage: React.FC = () => {
             Tổng quan công việc
           </h1>
           <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
-            <Calendar className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.65} />
+            <Calendar
+              className="h-3.5 w-3.5 text-slate-400"
+              strokeWidth={1.65}
+            />
             <span data-testid="dashboard-current-date">
               {formatVietnameseCurrentDate(currentDate)}
             </span>
@@ -210,11 +267,11 @@ export const DashboardPage: React.FC = () => {
 
         <div className="px-5 py-3.5">
           <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
-            Hợp đồng bản nháp
+            Bản nháp &amp; cần sửa
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
-              {draftContracts.length}
+              {editableContracts.length}
             </span>
             <span className="text-[11px] text-slate-500 whitespace-nowrap">
               Đang soạn thảo
@@ -222,25 +279,32 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="border-t border-slate-200/80 px-5 py-3.5 xl:border-t-0">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
-            {expiringContracts.length > 0 && (
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
-              />
-            )}
-            <span>Sắp hết hạn</span>
+        <Link
+          to="/approvals"
+          data-testid="kpi-pending-approvals-link"
+          className="group border-t border-slate-200/80 px-5 py-3.5 transition-colors hover:bg-slate-50/90 xl:border-t-0"
+        >
+          <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+            <span className="flex items-center gap-1.5">
+              {totalPendingApprovals > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
+                />
+              )}
+              <span>Chờ tôi duyệt</span>
+            </span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-[#1D4ED8]" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
-              {expiringContracts.length}
+              {totalPendingApprovals}
             </span>
             <span className="text-[11px] text-slate-500 whitespace-nowrap">
-              Trong 30 ngày tới
+              Hồ sơ đến lượt
             </span>
           </div>
-        </div>
+        </Link>
 
         <div className="border-t border-slate-200/80 px-5 py-3.5 xl:border-t-0">
           <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
@@ -306,7 +370,10 @@ export const DashboardPage: React.FC = () => {
               </div>
             ) : filteredRecords.length === 0 ? (
               <div className="space-y-2 py-12 text-center">
-                <FileText className="mx-auto h-7 w-7 text-slate-300" strokeWidth={1.5} />
+                <FileText
+                  className="mx-auto h-7 w-7 text-slate-300"
+                  strokeWidth={1.5}
+                />
                 <div className="text-xs font-medium text-slate-600">
                   Chưa có hồ sơ hợp đồng trong nhóm trạng thái này
                 </div>
@@ -325,7 +392,9 @@ export const DashboardPage: React.FC = () => {
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">
                         Giá trị (VND)
                       </th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Trạng thái</th>
+                      <th className="py-2.5 px-3 whitespace-nowrap">
+                        Trạng thái
+                      </th>
                       <th className="py-2.5 pl-3 pr-5 whitespace-nowrap">
                         Cập nhật
                       </th>
@@ -390,7 +459,7 @@ export const DashboardPage: React.FC = () => {
               >
                 <span>Cần xử lý</span>
                 <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                  {priorityContracts.length}
+                  {priorityItems.length}
                 </span>
               </button>
               <button
@@ -412,37 +481,35 @@ export const DashboardPage: React.FC = () => {
 
           {rightTab === 'priority' ? (
             <div className="divide-y divide-slate-200/70">
-              {priorityContracts.length === 0 ? (
+              {priorityItems.length === 0 ? (
                 <div className="px-4 py-8 text-center text-xs text-slate-500">
-                  Hiện không có hợp đồng nào cần hoàn thiện hoặc chỉnh sửa
+                  Hiện không có hồ sơ nào cần xử lý hoặc phê duyệt
                 </div>
               ) : (
-                priorityContracts.slice(0, 5).map((item) => (
+                priorityItems.slice(0, 5).map((item) => (
                   <button
-                    key={item.id}
+                    key={item.key}
                     type="button"
-                    onClick={() => navigate(`/contracts/${item.id}`)}
+                    onClick={() => navigate(item.to)}
                     className="w-full cursor-pointer space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-slate-50/90 focus-visible:bg-blue-50/40 focus-visible:outline-none"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
-                        {item.contractCode}
+                        {item.code}
                       </span>
-                      <Badge
-                        variant={getContractBadgeVariant(item.status)}
-                        className="shrink-0"
-                      >
-                        {getContractStatusLabel(item.status)}
+                      <Badge variant={item.badgeVariant} className="shrink-0">
+                        {item.statusLabel}
                       </Badge>
                     </div>
                     <div className="text-xs font-medium leading-snug text-slate-800">
-                      {item.contractName}
+                      {item.title}
                     </div>
                     <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-500 tabular-nums">
-                      <Clock className="h-3 w-3 shrink-0 text-slate-400" strokeWidth={1.65} />
-                      <span>
-                        {formatDateVN(item.updatedAt || item.createdAt)}
-                      </span>
+                      <Clock
+                        className="h-3 w-3 shrink-0 text-slate-400"
+                        strokeWidth={1.65}
+                      />
+                      <span className="truncate">{item.meta}</span>
                     </div>
                   </button>
                 ))
@@ -455,29 +522,33 @@ export const DashboardPage: React.FC = () => {
                   Không có hợp đồng nào hết hiệu lực trong 30 ngày tới
                 </div>
               ) : (
-                expiringContracts.slice(0, 5).map(({ contract: item, daysLeft }) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => navigate(`/contracts/${item.id}`)}
-                    className="w-full cursor-pointer space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-slate-50/90 focus-visible:bg-blue-50/40 focus-visible:outline-none"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
-                        {item.contractCode}
-                      </span>
-                      <Badge variant="Submitted" className="shrink-0">
-                        {daysLeft === 0 ? 'Hết hạn hôm nay' : `Còn ${daysLeft} ngày`}
-                      </Badge>
-                    </div>
-                    <div className="text-xs font-medium leading-snug text-slate-800">
-                      {item.customerName} — {item.contractName}
-                    </div>
-                    <div className="font-mono text-[11px] text-slate-500 tabular-nums">
-                      Hết hiệu lực: {formatDateVN(item.effectiveTo)}
-                    </div>
-                  </button>
-                ))
+                expiringContracts
+                  .slice(0, 5)
+                  .map(({ contract: item, daysLeft }) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => navigate(`/contracts/${item.id}`)}
+                      className="w-full cursor-pointer space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-slate-50/90 focus-visible:bg-blue-50/40 focus-visible:outline-none"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
+                          {item.contractCode}
+                        </span>
+                        <Badge variant="Submitted" className="shrink-0">
+                          {daysLeft === 0
+                            ? 'Hết hạn hôm nay'
+                            : `Còn ${daysLeft} ngày`}
+                        </Badge>
+                      </div>
+                      <div className="text-xs font-medium leading-snug text-slate-800">
+                        {item.customerName} — {item.contractName}
+                      </div>
+                      <div className="font-mono text-[11px] text-slate-500 tabular-nums">
+                        Hết hiệu lực: {formatDateVN(item.effectiveTo)}
+                      </div>
+                    </button>
+                  ))
               )}
             </div>
           )}

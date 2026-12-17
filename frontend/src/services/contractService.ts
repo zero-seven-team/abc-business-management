@@ -11,6 +11,10 @@ import type {
   UpdateContractRequest,
   UploadContractAttachmentsResponse,
 } from '@/types/contract';
+import type {
+  SubmitContractRequest,
+  SubmitContractResponse,
+} from '@/types/workflow';
 
 /** GET /api/customers?activeOnly=true — danh sách khách hàng đang hoạt động */
 export async function getActiveCustomers(
@@ -141,4 +145,36 @@ export async function deleteContractAttachment(
   await apiClient.delete(
     `/contracts/${contractId}/attachments/${attachmentId}`
   );
+}
+
+/**
+ * POST /api/contracts/{id}/submit — gửi duyệt hợp đồng theo quy trình động kèm Idempotency-Key
+ */
+export async function submitContract(
+  contractId: string,
+  payload: SubmitContractRequest,
+  idempotencyKey: string
+): Promise<SubmitContractResponse> {
+  const response = await apiClient.post<SubmitContractResponse>(
+    `/contracts/${contractId}/submit`,
+    payload,
+    {
+      headers: {
+        'Idempotency-Key': idempotencyKey,
+      },
+    }
+  );
+  return response.data;
+}
+
+/**
+ * POST /api/contracts/{id}/clone — nhân bản hợp đồng bị từ chối (Rejected) sang bản nháp mới
+ */
+export async function cloneContract(
+  contractId: string
+): Promise<ContractDetail> {
+  const response = await apiClient.post<ContractDetail>(
+    `/contracts/${contractId}/clone`
+  );
+  return response.data;
 }

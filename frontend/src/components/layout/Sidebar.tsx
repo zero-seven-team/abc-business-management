@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   Home,
@@ -10,6 +10,7 @@ import {
   Settings,
   ChevronDown,
   Building2,
+  ClipboardCheck,
   GitBranch,
   ShieldCheck,
   X,
@@ -18,6 +19,10 @@ import { AbcBrandMark } from '@/components/brand/AbcBrandMark';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { getRoleMetadata } from '@/types/auth';
+import {
+  APPROVALS_UPDATED_EVENT,
+  getPendingApprovals,
+} from '@/services/approvalService';
 
 interface SidebarProps {
   open?: boolean;
@@ -31,11 +36,40 @@ export const Sidebar: React.FC<SidebarProps> = ({ open = false, onClose }) => {
   const isAdminSection = location.pathname.startsWith('/admin');
   const [contractsOpen, setContractsOpen] = useState<boolean>(true);
   const [adminOpen, setAdminOpen] = useState<boolean>(true);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState<number>(0);
 
   const canCreateContract = hasRole('Sales', 'Admin');
   const canViewAuditLogs = hasRole('Management', 'Admin');
   const isAdmin = hasRole('Admin');
   const roleMeta = getRoleMetadata(user?.role);
+
+  useEffect(() => {
+    if (!user) {
+      setPendingApprovalCount(0);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchPersonalCount = () => {
+      getPendingApprovals({ page: 1, pageSize: 1 })
+        .then((res) => {
+          if (!cancelled) {
+            setPendingApprovalCount(res.totalItems);
+          }
+        })
+        .catch(() => {
+          // Không chặn điều hướng nếu tải đếm chờ duyệt lỗi tạm thời
+        });
+    };
+
+    fetchPersonalCount();
+    const handleRefresh = () => fetchPersonalCount();
+    window.addEventListener(APPROVALS_UPDATED_EVENT, handleRefresh);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(APPROVALS_UPDATED_EVENT, handleRefresh);
+    };
+  }, [user, location.pathname]);
 
   return (
     <aside
@@ -153,6 +187,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ open = false, onClose }) => {
                 </div>
               )}
             </div>
+
+            {/* Chờ tôi duyệt — chỉ hiển thị số hồ sơ giao đích danh cho người đăng nhập */}
+            <NavLink
+              to="/approvals"
+              className={({ isActive }) =>
+                cn(
+                  'flex h-8.5 items-center justify-between gap-2 rounded-lg px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap',
+                  isActive
+                    ? 'bg-[#1D4ED8] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                )
+              }
+            >
+              <span className="flex items-center gap-2.5">
+                <ClipboardCheck className="h-4 w-4 shrink-0" strokeWidth={1.65} />
+                <span>Chờ tôi duyệt</span>
+              </span>
+              {pendingApprovalCount > 0 && (
+                <span
+                  data-testid="sidebar-pending-approval-badge"
+                  className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10.5px] font-semibold text-amber-300 tabular-nums"
+                >
+                  {pendingApprovalCount}
+                </span>
+              )}
+            </NavLink>
 
             {/* Khách hàng & Đối tác */}
             <NavLink

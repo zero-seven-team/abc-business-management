@@ -12,6 +12,7 @@ import { EditContractPage } from '@/pages/EditContractPage';
 import { CustomersPage } from '@/pages/CustomersPage';
 import { AuditLogsPage } from '@/pages/AuditLogsPage';
 import { UsersAdminPage } from '@/pages/UsersAdminPage';
+import { WorkflowsAdminPage } from '@/pages/WorkflowsAdminPage';
 
 export const App: React.FC = () => {
   return (
@@ -65,6 +66,15 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute allowedRoles={['Admin']}>
                   <UsersAdminPage />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="admin/workflows"
+              element={
+                <ProtectedRoute allowedRoles={['Admin']}>
+                  <WorkflowsAdminPage />
                 </ProtectedRoute>
               }
             />

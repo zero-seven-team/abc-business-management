@@ -136,23 +136,24 @@ export const ContractsListPage: React.FC = () => {
     <div className="space-y-4">
       {/* Page Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Danh sách hợp đồng
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Tra cứu, lọc theo khách hàng hoặc trạng thái và quản lý toàn bộ hồ
-            sơ hợp đồng dịch vụ.
-          </p>
+          {!loading && (
+            <span className="font-mono text-xs text-slate-500 tabular-nums">
+              {totalItems} hồ sơ
+            </span>
+          )}
         </div>
 
         {canEditContracts && (
           <Button
             onClick={() => navigate('/contracts/new')}
             data-testid="btn-contracts-create"
-            className="shrink-0 shadow-xs"
+            className="shrink-0"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
             <span>Tạo hợp đồng mới</span>
           </Button>
         )}
@@ -160,14 +161,17 @@ export const ContractsListPage: React.FC = () => {
 
       <Card>
         {/* Filter Toolbar */}
-        <div className="flex flex-col gap-2.5 border-b border-[#E2E8F0] p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2.5 border-b border-slate-200/80 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative flex-1 lg:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              strokeWidth={1.65}
+            />
             <Input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã hợp đồng, tên hợp đồng, khách hàng..."
+              placeholder="Tìm mã hợp đồng, tên, khách hàng..."
               className="h-9 pl-9 text-xs"
             />
           </div>
@@ -180,7 +184,8 @@ export const ContractsListPage: React.FC = () => {
                 setCustomerId(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-56 text-xs"
+              wrapperClassName="w-full sm:w-56 shrink-0"
+              className="h-9 text-xs"
             >
               <option value="">Tất cả khách hàng</option>
               {customers.map((c) => (
@@ -197,7 +202,8 @@ export const ContractsListPage: React.FC = () => {
                 setStatus(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-44 text-xs"
+              wrapperClassName="w-full sm:w-44 shrink-0"
+              className="h-9 text-xs"
             >
               <option value="">Tất cả trạng thái</option>
               {CONTRACT_STATUS_LIST.map((st) => (
@@ -230,17 +236,17 @@ export const ContractsListPage: React.FC = () => {
             </div>
           ) : contracts.length === 0 ? (
             <div className="space-y-3 py-14 text-center">
-              <FileText className="mx-auto h-10 w-10 text-slate-300" />
+              <FileText className="mx-auto h-9 w-9 text-slate-300" strokeWidth={1.5} />
               <div className="space-y-1">
-                <div className="text-sm font-semibold text-slate-800">
+                <div className="text-sm font-medium text-slate-800">
                   {hasFilters
-                    ? 'Không tìm thấy hợp đồng phù hợp với tiêu chí tìm kiếm.'
-                    : 'Chưa có hợp đồng nào được khởi tạo.'}
+                    ? 'Không tìm thấy hợp đồng phù hợp'
+                    : 'Chưa có hợp đồng nào được khởi tạo'}
                 </div>
                 <p className="text-xs text-slate-500">
                   {hasFilters
-                    ? 'Hãy thử điều chỉnh từ khóa hoặc xóa bộ lọc đang áp dụng.'
-                    : 'Bắt đầu tạo hồ sơ hợp đồng đầu tiên để quản lý và theo dõi tiến độ.'}
+                    ? 'Thử đổi từ khóa hoặc xóa bộ lọc đang áp dụng'
+                    : 'Khởi tạo hồ sơ hợp đồng đầu tiên để bắt đầu quản lý'}
                 </p>
               </div>
               <div>
@@ -263,28 +269,28 @@ export const ContractsListPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
-                      <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
+                    <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
+                      <th className="py-2.5 pl-4 pr-2.5 whitespace-nowrap">
                         Mã hợp đồng
                       </th>
-                      <th className="py-2.5 px-3">
+                      <th className="py-2.5 px-2.5">
                         Tên hợp đồng &amp; Khách hàng
                       </th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Hiệu lực</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">Hiệu lực</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
                         Giá trị (VND)
                       </th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Trạng thái</th>
-                      <th className="py-2.5 px-3 text-center whitespace-nowrap">
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">Trạng thái</th>
+                      <th className="py-2.5 px-2 text-center whitespace-nowrap">
                         Tệp
                       </th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Cập nhật</th>
-                      <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">Cập nhật</th>
+                      <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
                         Thao tác
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-xs">
+                  <tbody className="divide-y divide-slate-200/70 text-xs">
                     {contracts.map((item) => {
                       const canEditThis =
                         canEditContracts &&
@@ -292,55 +298,62 @@ export const ContractsListPage: React.FC = () => {
                       return (
                         <tr
                           key={item.id}
-                          className="transition-colors hover:bg-slate-50/80"
+                          className="transition-colors hover:bg-slate-50/90"
                         >
-                          <td className="py-2.5 pl-5 pr-3 whitespace-nowrap">
+                          <td className="py-2.5 pl-4 pr-2.5 font-mono whitespace-nowrap">
                             <Link
                               to={`/contracts/${item.id}`}
-                              className="font-semibold text-[#1D4ED8] hover:underline"
+                              className="font-medium text-[#1D4ED8] hover:underline"
                             >
                               {item.contractCode}
                             </Link>
                           </td>
-                          <td className="py-2.5 px-3 max-w-sm">
+                          <td className="py-2.5 px-2.5 max-w-[220px] xl:max-w-[290px]">
                             <Link
                               to={`/contracts/${item.id}`}
-                              className="block truncate font-semibold text-slate-900 hover:text-[#1D4ED8]"
+                              className="block truncate font-medium text-slate-900 hover:text-[#1D4ED8]"
                               title={item.contractName}
                             >
                               {item.contractName}
                             </Link>
-                            <div className="mt-0.5 truncate text-[11px] text-slate-500">
-                              {item.customerCode} — {item.customerName}
+                            <div
+                              className="mt-0.5 truncate text-[11px] text-slate-500"
+                              title={`${item.customerCode} — ${item.customerName}`}
+                            >
+                              <span className="font-mono text-slate-600">
+                                {item.customerCode}
+                              </span>{' '}
+                              — {item.customerName}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap tabular-nums">
+                          <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap tabular-nums">
                             {formatDateVN(item.effectiveFrom)} –{' '}
                             {formatDateVN(item.effectiveTo)}
                           </td>
-                          <td className="py-2.5 px-3 text-right font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-right font-mono font-medium text-slate-900 tabular-nums whitespace-nowrap">
                             {formatCurrencyVND(item.contractValue)}
                           </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 whitespace-nowrap">
                             <Badge variant={getContractBadgeVariant(item.status)}>
                               {getContractStatusLabel(item.status)}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3 text-center whitespace-nowrap">
-                            <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                              <Paperclip className="h-3 w-3 text-slate-400" />
+                          <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                            <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
+                              <Paperclip className="h-3 w-3 text-slate-400" strokeWidth={1.65} />
                               {item.attachmentCount}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                             {formatDateVN(item.updatedAt || item.createdAt)}
                           </td>
-                          <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => navigate(`/contracts/${item.id}`)}
+                                className="px-2"
                               >
                                 <Eye className="h-3.5 w-3.5" />
                                 <span>Xem</span>
@@ -353,9 +366,10 @@ export const ContractsListPage: React.FC = () => {
                                   onClick={() =>
                                     navigate(`/contracts/${item.id}/edit`)
                                   }
+                                  className="px-2"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
-                                  <span>Chỉnh sửa</span>
+                                  <span>Sửa</span>
                                 </Button>
                               )}
                             </div>
@@ -368,14 +382,14 @@ export const ContractsListPage: React.FC = () => {
               </div>
 
               {/* Pagination Footer */}
-              <div className="flex flex-col gap-3 border-t border-[#E2E8F0] px-5 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-slate-200/80 px-5 py-3 text-xs text-slate-600 md:flex-row md:items-center md:justify-between">
                 <div className="whitespace-nowrap">
-                  Hiển thị <strong className="text-slate-900">{startItem}–{endItem}</strong>{' '}
-                  trong tổng số <strong className="text-slate-900">{totalItems}</strong>{' '}
+                  Hiển thị <strong className="font-mono font-medium text-slate-900">{startItem}–{endItem}</strong>{' '}
+                  trong tổng số <strong className="font-mono font-medium text-slate-900">{totalItems}</strong>{' '}
                   hợp đồng
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="flex items-center gap-1.5 whitespace-nowrap">
                     <span>Số dòng:</span>
                     <Select
@@ -385,7 +399,8 @@ export const ContractsListPage: React.FC = () => {
                         setPageSize(Number(e.target.value));
                         setPage(1);
                       }}
-                      className="h-8 w-16 text-xs"
+                      wrapperClassName="w-[70px] shrink-0"
+                      className="h-8 py-1.5 text-xs font-mono"
                     >
                       <option value="10">10</option>
                       <option value="20">20</option>
@@ -403,7 +418,7 @@ export const ContractsListPage: React.FC = () => {
                       <ChevronLeft className="h-3.5 w-3.5" />
                       <span>Trước</span>
                     </Button>
-                    <span className="px-2 font-medium text-slate-700 whitespace-nowrap">
+                    <span className="px-2 font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
                       Trang {page} / {totalPages}
                     </span>
                     <Button

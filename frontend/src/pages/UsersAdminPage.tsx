@@ -13,8 +13,6 @@ import {
   Plus,
   Search,
   Unlock,
-  UserCheck,
-  UserX,
   Users,
   X,
 } from 'lucide-react';
@@ -356,84 +354,23 @@ export const UsersAdminPage: React.FC = () => {
     <div className="space-y-4">
       {/* Header & Primary Action */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Người dùng &amp; Phân quyền
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Quản lý tài khoản nhân sự, phân quyền theo phòng ban và kiểm soát
-            trạng thái truy cập.
-          </p>
+          <span className="font-mono text-xs text-slate-500 tabular-nums">
+            {kpi.total} tài khoản
+          </span>
         </div>
 
         <Button
           onClick={openCreateModal}
           data-testid="btn-add-user"
-          className="shrink-0 shadow-xs"
+          className="shrink-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" strokeWidth={1.75} />
           <span>Thêm người dùng</span>
         </Button>
-      </div>
-
-      {/* 3 KPI Summary Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Tổng tài khoản
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#1D4ED8]">
-              <Users className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(kpi.total).padStart(2, '0')}
-            </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Toàn hệ thống
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Đang hoạt động
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#16A34A]">
-              <UserCheck className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(kpi.active).padStart(2, '0')}
-            </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Được phép truy cập
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Đang bị khóa
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[#DC2626]">
-              <UserX className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(kpi.locked).padStart(2, '0')}
-            </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Tạm ngưng quyền
-            </span>
-          </div>
-        </Card>
       </div>
 
       {toast && (
@@ -454,19 +391,22 @@ export const UsersAdminPage: React.FC = () => {
 
       {/* Filter Bar + Table Card */}
       <Card>
-        <div className="flex flex-col gap-3 border-b border-[#E2E8F0] p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1 lg:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              type="search"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã nhân viên, tên đăng nhập, họ tên, email..."
-              className="h-9 pl-9 text-xs"
-            />
-          </div>
+        <div className="flex flex-col gap-3 border-b border-slate-200/80 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="relative w-full sm:w-72">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                strokeWidth={1.65}
+              />
+              <Input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Tìm mã NV, tên đăng nhập, họ tên..."
+                className="h-9 pl-9 text-xs"
+              />
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
             <Select
               aria-label="Lọc theo vai trò phòng ban"
               value={roleFilter}
@@ -474,7 +414,8 @@ export const UsersAdminPage: React.FC = () => {
                 setRoleFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-48 text-xs"
+              wrapperClassName="w-full sm:w-52 shrink-0"
+              className="h-9 text-xs"
             >
               <option value="">Tất cả vai trò phòng ban</option>
               {ROLE_LIST.map((r) => (
@@ -483,20 +424,42 @@ export const UsersAdminPage: React.FC = () => {
                 </option>
               ))}
             </Select>
+          </div>
 
-            <Select
-              aria-label="Lọc theo trạng thái"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="h-9 w-40 text-xs"
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div
+              role="group"
+              aria-label="Lọc theo trạng thái tài khoản"
+              className="inline-flex shrink-0 items-center rounded-lg border border-slate-200/70 bg-slate-100/80 p-0.5"
             >
-              <option value="">Tất cả trạng thái</option>
-              <option value="Active">Đang hoạt động</option>
-              <option value="Locked">Đã khóa</option>
-            </Select>
+              {(
+                [
+                  { key: '', label: 'Tất cả', count: kpi.total },
+                  { key: 'Active', label: 'Đang hoạt động', count: kpi.active },
+                  { key: 'Locked', label: 'Đã khóa', count: kpi.locked },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key || 'ALL'}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.key);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors',
+                    statusFilter === tab.key
+                      ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
+                      : 'text-slate-600 hover:text-slate-900'
+                  )}
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
 
             {hasFilters && (
               <Button
@@ -510,7 +473,8 @@ export const UsersAdminPage: React.FC = () => {
                   setPage(1);
                 }}
               >
-                Xóa bộ lọc
+                <X className="h-3.5 w-3.5" />
+                <span>Xóa bộ lọc</span>
               </Button>
             )}
           </div>
@@ -529,14 +493,14 @@ export const UsersAdminPage: React.FC = () => {
               <span>Đang tải danh sách tài khoản…</span>
             </div>
           ) : users.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
-              <Users className="mx-auto h-9 w-9 text-slate-300" />
-              <div className="text-sm font-semibold text-slate-700">
+            <div className="space-y-1.5 py-12 text-center">
+              <Users className="mx-auto h-8 w-8 text-slate-300" strokeWidth={1.5} />
+              <div className="text-sm font-medium text-slate-700">
                 Không tìm thấy tài khoản phù hợp
               </div>
               <p className="text-xs text-slate-500">
-                Thử thay đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc vai trò,
-                trạng thái.
+                Thử đổi từ khóa tìm kiếm hoặc điều chỉnh bộ lọc vai trò, trạng
+                thái
               </p>
             </div>
           ) : (
@@ -544,7 +508,7 @@ export const UsersAdminPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
+                    <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
                       <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
                         Mã nhân viên
                       </th>
@@ -564,7 +528,7 @@ export const UsersAdminPage: React.FC = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-xs">
+                  <tbody className="divide-y divide-slate-200/70 text-xs">
                     {users.map((item) => {
                       const isSelf = currentUser?.id === item.id;
                       const roleMeta = getRoleMetadata(item.role);
@@ -573,16 +537,16 @@ export const UsersAdminPage: React.FC = () => {
                       return (
                         <tr
                           key={item.id}
-                          className="transition-colors hover:bg-slate-50/80"
+                          className="transition-colors hover:bg-slate-50/90"
                         >
-                          <td className="py-2.5 pl-5 pr-3 font-semibold text-slate-900 whitespace-nowrap">
+                          <td className="py-2.5 pl-5 pr-3 font-mono text-xs font-medium text-slate-800 whitespace-nowrap">
                             {item.employeeCode}
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                            <div className="flex items-center gap-1.5 font-medium text-slate-900">
                               <span>{item.fullName}</span>
                               {isSelf && (
-                                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-[#1D4ED8] ring-1 ring-inset ring-blue-200/70">
                                   Bạn
                                 </span>
                               )}
@@ -591,13 +555,13 @@ export const UsersAdminPage: React.FC = () => {
                               {item.email}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                          <td className="py-2.5 px-3 font-mono text-[11.5px] text-slate-700 whitespace-nowrap">
                             {item.username}
                           </td>
                           <td className="py-2.5 px-3 whitespace-nowrap">
                             <span
                               className={cn(
-                                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
                                 roleMeta.badgeClass
                               )}
                             >
@@ -612,7 +576,7 @@ export const UsersAdminPage: React.FC = () => {
                               {isActive ? 'Đang hoạt động' : 'Đã khóa'}
                             </Badge>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
+                          <td className="py-2.5 px-3 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                             {formatDateVN(item.createdAt)}
                           </td>
                           <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
@@ -670,13 +634,13 @@ export const UsersAdminPage: React.FC = () => {
               </div>
 
               {/* Pagination Footer */}
-              <div className="flex flex-col gap-3 border-t border-[#E2E8F0] px-5 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-slate-200/80 px-5 py-3 text-xs text-slate-600 md:flex-row md:items-center md:justify-between">
                 <div className="whitespace-nowrap">
-                  Hiển thị <strong className="text-slate-900">{startItem}–{endItem}</strong> trong tổng số{' '}
-                  <strong className="text-slate-900">{totalItems}</strong> tài khoản
+                  Hiển thị <strong className="font-mono font-medium text-slate-900">{startItem}–{endItem}</strong> trong tổng số{' '}
+                  <strong className="font-mono font-medium text-slate-900">{totalItems}</strong> tài khoản
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="flex items-center gap-1.5 whitespace-nowrap">
                     <span>Số dòng:</span>
                     <Select
@@ -686,7 +650,8 @@ export const UsersAdminPage: React.FC = () => {
                         setPageSize(Number(e.target.value));
                         setPage(1);
                       }}
-                      className="h-8 w-16 text-xs"
+                      wrapperClassName="w-[70px] shrink-0"
+                      className="h-8 py-1.5 text-xs font-mono"
                     >
                       <option value="10">10</option>
                       <option value="20">20</option>
@@ -704,7 +669,7 @@ export const UsersAdminPage: React.FC = () => {
                       <ChevronLeft className="h-3.5 w-3.5" />
                       <span>Trước</span>
                     </Button>
-                    <span className="px-2 font-medium text-slate-700 whitespace-nowrap">
+                    <span className="px-2 font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
                       Trang {page} / {totalPages}
                     </span>
                     <Button
@@ -737,7 +702,7 @@ export const UsersAdminPage: React.FC = () => {
               <div>
                 <h2
                   id="user-modal-title"
-                  className="text-base font-bold text-slate-900"
+                  className="text-base font-semibold leading-snug text-slate-900"
                 >
                   {editingUser
                     ? 'Cập nhật thông tin người dùng'
@@ -745,16 +710,16 @@ export const UsersAdminPage: React.FC = () => {
                 </h2>
                 {editingUser ? (
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                      Mã NV: {editingUser.employeeCode}
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
+                      {editingUser.employeeCode}
                     </span>
-                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">
                       @{editingUser.username}
                     </span>
                   </div>
                 ) : (
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Cấp tài khoản và phân quyền phòng ban cho nhân sự mới.
+                    Cấp tài khoản và phân quyền phòng ban cho nhân sự mới
                   </p>
                 )}
               </div>

@@ -3,10 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
   Plus,
-  ClipboardList,
-  CalendarClock,
-  CheckCircle2,
-  FileEdit,
   Calendar,
   Clock,
   FileText,
@@ -17,7 +13,6 @@ import {
   Card,
   CardHeader,
   CardTitle,
-  CardDescription,
   CardContent,
 } from '@/components/ui/card';
 import {
@@ -173,102 +168,97 @@ export const DashboardPage: React.FC = () => {
     <div className="space-y-4">
       {/* Top Date Row & Primary CTA */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-600">
-          <Calendar className="h-4 w-4 text-[#1D4ED8]" />
-          <span data-testid="dashboard-current-date">
-            {formatVietnameseCurrentDate(currentDate)}
-          </span>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="text-xl font-semibold leading-snug text-slate-900 whitespace-nowrap">
+            Tổng quan công việc
+          </h1>
+          <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 whitespace-nowrap">
+            <Calendar className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.65} />
+            <span data-testid="dashboard-current-date">
+              {formatVietnameseCurrentDate(currentDate)}
+            </span>
+          </div>
         </div>
 
         {canCreateContract && (
           <Button
             onClick={() => navigate('/contracts/new')}
             data-testid="btn-create-contract-cta"
-            className="shrink-0 shadow-xs"
+            className="shrink-0"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
             <span>Tạo hợp đồng mới</span>
           </Button>
         )}
       </div>
 
-      {/* 4 KPI Summary Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Tổng số hợp đồng
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#1D4ED8]">
-              <ClipboardList className="h-4 w-4" />
-            </div>
+      {/* Unified KPI Ledger Strip */}
+      <div className="grid grid-cols-2 divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:divide-y-0 sm:divide-x xl:grid-cols-4">
+        <div className="px-5 py-3.5">
+          <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
+            Tổng số hợp đồng
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(totalContracts).padStart(2, '0')}
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
+              {totalContracts}
             </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
               Đang quản lý
             </span>
           </div>
-        </Card>
+        </div>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Hợp đồng bản nháp
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-              <FileEdit className="h-4 w-4" />
-            </div>
+        <div className="px-5 py-3.5">
+          <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
+            Hợp đồng bản nháp
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(draftContracts.length).padStart(2, '0')}
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
+              {draftContracts.length}
             </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
               Đang soạn thảo
             </span>
           </div>
-        </Card>
+        </div>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Hợp đồng sắp hết hạn
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-[#D97706]">
-              <CalendarClock className="h-4 w-4" />
-            </div>
+        <div className="border-t border-slate-200/80 px-5 py-3.5 xl:border-t-0">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+            {expiringContracts.length > 0 && (
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
+              />
+            )}
+            <span>Sắp hết hạn</span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(expiringContracts.length).padStart(2, '0')}
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
+              {expiringContracts.length}
             </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
               Trong 30 ngày tới
             </span>
           </div>
-        </Card>
+        </div>
 
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Đã duyệt &amp; Hiệu lực
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#16A34A]">
-              <CheckCircle2 className="h-4 w-4" />
-            </div>
+        <div className="border-t border-slate-200/80 px-5 py-3.5 xl:border-t-0">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#16A34A]"
+            />
+            <span>Đã duyệt &amp; hiệu lực</span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(activeContracts.length).padStart(2, '0')}
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
+              {activeContracts.length}
             </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 whitespace-nowrap">
               Đang triển khai
             </span>
           </div>
-        </Card>
+        </div>
       </div>
 
       {loadError && (
@@ -281,24 +271,24 @@ export const DashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {/* Left Column (8 cols): Recent Contracts Table */}
         <Card className="lg:col-span-8">
-          <CardHeader className="flex flex-col gap-3 border-b border-[#E2E8F0] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <CardTitle className="text-base whitespace-nowrap">
+          <CardHeader className="flex flex-col gap-3 border-b border-slate-200/80 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-2">
+              <CardTitle className="text-[15px] whitespace-nowrap">
                 Hồ sơ hợp đồng gần đây
               </CardTitle>
-              <CardDescription className="mt-0.5 text-xs whitespace-nowrap">
-                Danh sách hợp đồng mới khởi tạo hoặc vừa cập nhật
-              </CardDescription>
+              <span className="font-mono text-xs text-slate-400 tabular-nums">
+                {filteredRecords.length}
+              </span>
             </div>
-            <div className="inline-flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
+            <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200/70 bg-slate-100/80 p-0.5">
               {STATUS_FILTER_OPTIONS.map((option) => (
                 <button
                   key={option.key}
                   type="button"
                   onClick={() => setStatusFilter(option.key)}
-                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-all ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
                     statusFilter === option.key
-                      ? 'bg-white font-semibold text-slate-900 shadow-xs'
+                      ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
@@ -316,16 +306,16 @@ export const DashboardPage: React.FC = () => {
               </div>
             ) : filteredRecords.length === 0 ? (
               <div className="space-y-2 py-12 text-center">
-                <FileText className="mx-auto h-8 w-8 text-slate-300" />
-                <div className="text-xs font-semibold text-slate-700">
-                  Chưa có hồ sơ hợp đồng trong nhóm trạng thái này.
+                <FileText className="mx-auto h-7 w-7 text-slate-300" strokeWidth={1.5} />
+                <div className="text-xs font-medium text-slate-600">
+                  Chưa có hồ sơ hợp đồng trong nhóm trạng thái này
                 </div>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
+                    <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
                       <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
                         Mã hợp đồng
                       </th>
@@ -341,39 +331,39 @@ export const DashboardPage: React.FC = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-sm">
+                  <tbody className="divide-y divide-slate-200/70 text-xs">
                     {filteredRecords.map((record) => (
                       <tr
                         key={record.id}
                         onClick={() => navigate(`/contracts/${record.id}`)}
-                        className="cursor-pointer transition-colors hover:bg-slate-50/80"
+                        className="cursor-pointer transition-colors hover:bg-slate-50/90 focus-within:bg-blue-50/40"
                       >
-                        <td className="py-2.5 pl-5 pr-3 text-xs font-semibold text-[#1D4ED8] whitespace-nowrap">
+                        <td className="py-3 pl-5 pr-3 font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
                           <Link
                             to={`/contracts/${record.id}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="hover:underline"
+                            className="hover:underline focus-visible:outline-none focus-visible:underline"
                           >
                             {record.contractCode}
                           </Link>
                         </td>
-                        <td className="py-2.5 px-3">
-                          <div className="text-xs font-semibold text-slate-900">
+                        <td className="py-3 px-3">
+                          <div className="text-xs font-medium text-slate-900">
                             {record.contractName}
                           </div>
                           <div className="mt-0.5 text-[11px] text-slate-500">
                             {record.customerName}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-right text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-3 text-right font-mono text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
                           {formatCurrencyVND(record.contractValue)}
                         </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <Badge variant={getContractBadgeVariant(record.status)}>
                             {getContractStatusLabel(record.status)}
                           </Badge>
                         </td>
-                        <td className="py-2.5 pl-3 pr-5 text-xs text-slate-500 whitespace-nowrap">
+                        <td className="py-3 pl-3 pr-5 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                           {formatDateVN(record.updatedAt || record.createdAt)}
                         </td>
                       </tr>
@@ -387,38 +377,44 @@ export const DashboardPage: React.FC = () => {
 
         {/* Right Column (4 cols): Priority Action Items & Expiring Contracts */}
         <Card className="flex flex-col lg:sticky lg:top-6 lg:col-span-4">
-          <div className="border-b border-[#E2E8F0] px-3.5 py-2.5">
-            <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+          <div className="border-b border-slate-200/80 px-3.5 py-2.5">
+            <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200/70 bg-slate-100/80 p-0.5">
               <button
                 type="button"
                 onClick={() => setRightTab('priority')}
-                className={`flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                   rightTab === 'priority'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Cần xử lý ({priorityContracts.length})
+                <span>Cần xử lý</span>
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  {priorityContracts.length}
+                </span>
               </button>
               <button
                 type="button"
                 onClick={() => setRightTab('reminders')}
-                className={`flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
+                className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                   rightTab === 'reminders'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Sắp hết hạn ({expiringContracts.length})
+                <span>Sắp hết hạn</span>
+                <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                  {expiringContracts.length}
+                </span>
               </button>
             </div>
           </div>
 
           {rightTab === 'priority' ? (
-            <div className="space-y-2.5 p-3.5">
+            <div className="divide-y divide-slate-200/70">
               {priorityContracts.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  Hiện không có hợp đồng nào cần hoàn thiện hoặc chỉnh sửa.
+                <div className="px-4 py-8 text-center text-xs text-slate-500">
+                  Hiện không có hợp đồng nào cần hoàn thiện hoặc chỉnh sửa
                 </div>
               ) : (
                 priorityContracts.slice(0, 5).map((item) => (
@@ -426,10 +422,10 @@ export const DashboardPage: React.FC = () => {
                     key={item.id}
                     type="button"
                     onClick={() => navigate(`/contracts/${item.id}`)}
-                    className="w-full cursor-pointer space-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-3 text-left transition-colors hover:border-blue-200 hover:bg-blue-50/30"
+                    className="w-full cursor-pointer space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-slate-50/90 focus-visible:bg-blue-50/40 focus-visible:outline-none"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#1D4ED8] whitespace-nowrap">
+                      <span className="font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
                         {item.contractCode}
                       </span>
                       <Badge
@@ -442,10 +438,10 @@ export const DashboardPage: React.FC = () => {
                     <div className="text-xs font-medium leading-snug text-slate-800">
                       {item.contractName}
                     </div>
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                      <Clock className="h-3 w-3 shrink-0 text-slate-400" />
+                    <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-500 tabular-nums">
+                      <Clock className="h-3 w-3 shrink-0 text-slate-400" strokeWidth={1.65} />
                       <span>
-                        Cập nhật: {formatDateVN(item.updatedAt || item.createdAt)}
+                        {formatDateVN(item.updatedAt || item.createdAt)}
                       </span>
                     </div>
                   </button>
@@ -453,10 +449,10 @@ export const DashboardPage: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="space-y-2 p-3.5">
+            <div className="divide-y divide-slate-200/70">
               {expiringContracts.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  Không có hợp đồng nào hết hiệu lực trong 30 ngày tới.
+                <div className="px-4 py-8 text-center text-xs text-slate-500">
+                  Không có hợp đồng nào hết hiệu lực trong 30 ngày tới
                 </div>
               ) : (
                 expiringContracts.slice(0, 5).map(({ contract: item, daysLeft }) => (
@@ -464,10 +460,10 @@ export const DashboardPage: React.FC = () => {
                     key={item.id}
                     type="button"
                     onClick={() => navigate(`/contracts/${item.id}`)}
-                    className="w-full cursor-pointer space-y-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/70 p-2.5 text-left transition-colors hover:border-amber-200 hover:bg-amber-50/30"
+                    className="w-full cursor-pointer space-y-1.5 px-4 py-3 text-left transition-colors hover:bg-slate-50/90 focus-visible:bg-blue-50/40 focus-visible:outline-none"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#1D4ED8] whitespace-nowrap">
+                      <span className="font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
                         {item.contractCode}
                       </span>
                       <Badge variant="Submitted" className="shrink-0">
@@ -477,7 +473,7 @@ export const DashboardPage: React.FC = () => {
                     <div className="text-xs font-medium leading-snug text-slate-800">
                       {item.customerName} — {item.contractName}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="font-mono text-[11px] text-slate-500 tabular-nums">
                       Hết hiệu lực: {formatDateVN(item.effectiveTo)}
                     </div>
                   </button>

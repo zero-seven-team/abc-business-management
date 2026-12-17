@@ -4,26 +4,26 @@ import { cn } from '@/lib/utils';
 import type { ContractStatus } from '@/types/contract';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors',
+  'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ring-1 ring-inset transition-colors',
   {
     variants: {
       variant: {
-        default: 'bg-blue-50 text-blue-700',
-        Draft: 'bg-slate-100 text-slate-700',
-        Submitted: 'bg-amber-50 text-amber-800',
-        InReview: 'bg-amber-50 text-amber-800',
-        UnderReview: 'bg-sky-50 text-sky-800',
-        RevisionRequested: 'bg-rose-50 text-rose-700',
-        NeedsRevision: 'bg-rose-50 text-rose-700',
-        Approved: 'bg-emerald-50 text-emerald-800',
-        Active: 'bg-green-50 text-green-800',
-        Rejected: 'bg-red-50 text-red-700',
-        Expired: 'bg-slate-200 text-slate-700',
-        Cancelled: 'bg-slate-200 text-slate-700',
-        ESign: 'bg-violet-50 text-violet-800',
-        Issued: 'bg-sky-50 text-sky-800',
-        Locked: 'bg-red-50 text-red-700',
-        Inactive: 'bg-slate-100 text-slate-600',
+        default: 'bg-blue-50/80 text-blue-700 ring-blue-200/80',
+        Draft: 'bg-slate-100/90 text-slate-700 ring-slate-200/90',
+        Submitted: 'bg-amber-50/90 text-amber-800 ring-amber-200/80',
+        InReview: 'bg-amber-50/90 text-amber-800 ring-amber-200/80',
+        UnderReview: 'bg-sky-50/90 text-sky-800 ring-sky-200/80',
+        RevisionRequested: 'bg-rose-50/90 text-rose-700 ring-rose-200/80',
+        NeedsRevision: 'bg-rose-50/90 text-rose-700 ring-rose-200/80',
+        Approved: 'bg-emerald-50/90 text-emerald-800 ring-emerald-200/80',
+        Active: 'bg-emerald-50/90 text-emerald-800 ring-emerald-200/80',
+        Rejected: 'bg-red-50/90 text-red-700 ring-red-200/80',
+        Expired: 'bg-slate-100 text-slate-600 ring-slate-300/80',
+        Cancelled: 'bg-slate-100 text-slate-600 ring-slate-300/80',
+        ESign: 'bg-violet-50/90 text-violet-800 ring-violet-200/80',
+        Issued: 'bg-sky-50/90 text-sky-800 ring-sky-200/80',
+        Locked: 'bg-red-50/90 text-red-700 ring-red-200/80',
+        Inactive: 'bg-slate-100 text-slate-600 ring-slate-200/90',
       },
     },
     defaultVariants: {
@@ -31,6 +31,25 @@ const badgeVariants = cva(
     },
   }
 );
+
+const BADGE_DOT_COLOR: Record<string, string> = {
+  default: 'bg-[#1D4ED8]',
+  Draft: 'bg-slate-400',
+  Submitted: 'bg-[#D97706]',
+  InReview: 'bg-[#D97706]',
+  UnderReview: 'bg-[#0284C7]',
+  RevisionRequested: 'bg-rose-500',
+  NeedsRevision: 'bg-rose-500',
+  Approved: 'bg-[#16A34A]',
+  Active: 'bg-[#16A34A]',
+  Rejected: 'bg-[#DC2626]',
+  Expired: 'bg-slate-400',
+  Cancelled: 'bg-slate-400',
+  ESign: 'bg-[#7C3AED]',
+  Issued: 'bg-[#0284C7]',
+  Locked: 'bg-[#DC2626]',
+  Inactive: 'bg-slate-400',
+};
 
 export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
   Draft: 'Bản nháp',
@@ -78,9 +97,16 @@ export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
+function Badge({ className, variant, children, ...props }: BadgeProps) {
+  const dotClass = BADGE_DOT_COLOR[variant ?? 'default'] ?? 'bg-slate-400';
   return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span className={cn(badgeVariants({ variant }), className)} {...props}>
+      <span
+        aria-hidden="true"
+        className={cn('h-1.5 w-1.5 shrink-0 rounded-full', dotClass)}
+      />
+      <span>{children}</span>
+    </span>
   );
 }
 

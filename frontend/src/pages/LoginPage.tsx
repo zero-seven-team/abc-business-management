@@ -4,17 +4,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
-  Box,
   Eye,
   EyeOff,
-  FileCheck2,
-  History,
   Loader2,
   Lock,
   LogIn,
-  ShieldCheck,
   User,
 } from 'lucide-react';
+import { AbcBrandMark } from '@/components/brand/AbcBrandMark';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -97,112 +94,138 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="grid min-h-screen grid-cols-1 bg-[#F8FAFC] lg:grid-cols-12">
-      {/* Cột trái (5/12): Nhận diện thương hiệu ABC Logistics */}
-      <div className="hidden flex-col justify-between bg-[#0F172A] p-10 text-slate-200 lg:col-span-5 lg:flex">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1D4ED8] text-white shadow-sm">
-            <Box className="h-5 w-5" />
-          </div>
+      {/* Cột trái (5/12): Cổng nội bộ ABC Logistics */}
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-[#0F172A] p-10 text-slate-200 lg:col-span-5 lg:flex">
+        {/* Lưới tọa độ kỹ thuật cực nhạt */}
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.04]"
+        >
+          <defs>
+            <pattern
+              id="abc-ledger-grid"
+              width="32"
+              height="32"
+              patternUnits="userSpaceOnUse"
+            >
+              <path
+                d="M 32 0 L 0 0 0 32"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="1"
+              />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#abc-ledger-grid)" />
+        </svg>
+
+        <div className="relative flex items-center gap-3">
+          <AbcBrandMark className="h-9 w-9" />
           <div>
-            <div className="text-base font-bold tracking-tight text-white">
-              ABC LOGISTICS
+            <div className="text-[15px] font-semibold leading-tight text-white">
+              ABC Logistics
             </div>
-            <div className="text-xs font-medium text-slate-400">
-              Hệ thống Quản trị Kinh doanh
+            <div className="text-xs text-slate-400">
+              Hệ thống quản trị kinh doanh
             </div>
           </div>
         </div>
 
-        <div className="space-y-8">
-          <div className="space-y-3">
-            <h1 className="text-2xl font-bold leading-snug text-white">
-              Điều hành hợp đồng &amp; đối tác tập trung trên một nền tảng thống
-              nhất
+        <div className="relative space-y-8">
+          <div className="space-y-2.5">
+            <h1 className="text-[26px] font-semibold leading-snug text-white">
+              Cổng điều hành hợp đồng &amp; đối tác
             </h1>
-            <p className="text-sm leading-relaxed text-slate-400">
-              Hỗ trợ các phòng ban Kinh doanh, Khai thác, Kế toán, Pháp chế và
-              Ban Giám đốc phối hợp kiểm soát hồ sơ minh bạch và chính xác.
+            <p className="max-w-sm text-[13px] leading-relaxed text-slate-400">
+              Không gian làm việc nội bộ phục vụ khởi tạo hồ sơ, quản lý khách
+              hàng và đối soát chứng từ vận tải.
             </p>
           </div>
 
-          <div className="space-y-4">
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400">
-                <FileCheck2 className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-white">
-                  Quản lý vòng đời hợp đồng
+          <div className="rounded-xl border border-white/[0.08] bg-white/[0.03]">
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5">
+              <span className="text-xs font-medium text-slate-300">
+                Phạm vi nghiệp vụ
+              </span>
+              <span className="font-mono text-[11px] text-slate-500">
+                ABC-PORTAL
+              </span>
+            </div>
+
+            <div className="divide-y divide-white/[0.06] text-xs">
+              <div className="flex items-baseline gap-3 px-4 py-3">
+                <span className="font-mono text-[11px] text-slate-500">01</span>
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-100">
+                    Hồ sơ hợp đồng dịch vụ
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Soạn thảo, hiệu đính điều khoản và lưu trữ tài liệu đính kèm
+                  </div>
                 </div>
-                <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Khởi tạo, cập nhật, lưu trữ tệp đính kèm và theo dõi trạng
-                  thái hồ sơ theo thời gian thực.
+              </div>
+
+              <div className="flex items-baseline gap-3 px-4 py-3">
+                <span className="font-mono text-[11px] text-slate-500">02</span>
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-100">
+                    Danh mục khách hàng doanh nghiệp
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Quản lý mã khách hàng, mã số thuế và đại diện pháp luật
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-baseline gap-3 px-4 py-3">
+                <span className="font-mono text-[11px] text-slate-500">03</span>
+                <div className="min-w-0">
+                  <div className="font-medium text-slate-100">
+                    Phân quyền &amp; nhật ký đối soát
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">
+                    Kiểm soát truy cập theo phòng ban và truy vết lịch sử thay đổi
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-                <ShieldCheck className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-white">
-                  Minh bạch phân quyền phòng ban
-                </div>
-                <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Kiểm soát truy cập chặt chẽ theo từng vai trò nghiệp vụ từ
-                  chuyên viên đến lãnh đạo doanh nghiệp.
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-3.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
-                <History className="h-4.5 w-4.5" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-white">
-                  Truy vết lịch sử tập trung
-                </div>
-                <div className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                  Ghi nhận đầy đủ mọi thao tác tạo mới, chỉnh sửa và thay đổi
-                  trạng thái để phục vụ đối soát.
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] px-4 py-2.5 text-[11px] text-slate-400">
+              <span>Khối đơn vị áp dụng</span>
+              <span className="font-mono text-[11px] text-slate-300">
+                KD · KT · KE · PC · BGD
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-slate-800 pt-5 text-xs text-slate-500">
+        <div className="relative border-t border-white/[0.08] pt-5 text-xs text-slate-500">
           © {new Date().getFullYear()} Công ty TNHH Giao nhận Vận tải ABC
-          Logistics. Hệ thống nội bộ.
+          Logistics · Truy cập nội bộ
         </div>
       </div>
 
       {/* Cột phải (7/12): Form đăng nhập */}
       <div className="flex flex-col items-center justify-center px-6 py-10 lg:col-span-7">
-        <div className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-[400px] space-y-6">
           {/* Brand mobile */}
           <div className="flex items-center justify-center gap-2.5 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-              <Box className="h-5 w-5" />
-            </div>
+            <AbcBrandMark className="h-9 w-9" />
             <div>
-              <div className="text-sm font-bold text-slate-900">
-                ABC LOGISTICS
+              <div className="text-sm font-semibold text-slate-900">
+                ABC Logistics
               </div>
-              <div className="text-xs text-slate-500">Quản trị Kinh doanh</div>
+              <div className="text-xs text-slate-500">Quản trị kinh doanh</div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 shadow-xs">
-            <div className="space-y-1.5">
-              <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                Đăng nhập hệ thống
+          <div className="rounded-xl border border-slate-200/90 bg-white p-7 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-8">
+            <div className="space-y-1">
+              <h2 className="text-xl font-semibold leading-snug text-slate-900">
+                Đăng nhập
               </h2>
               <p className="text-xs text-slate-500">
-                Sử dụng tài khoản nội bộ được cấp để truy cập không gian làm
-                việc.
+                Sử dụng tài khoản nội bộ được phòng Quản trị cấp
               </p>
             </div>
 
@@ -238,11 +261,14 @@ export const LoginPage: React.FC = () => {
                   Tên đăng nhập hoặc Email
                 </Label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <User
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    strokeWidth={1.65}
+                  />
                   <Input
                     id="username"
                     autoComplete="username"
-                    placeholder="Nhập tên đăng nhập hoặc email công ty"
+                    placeholder="Tên đăng nhập hoặc email công ty"
                     className="pl-9"
                     hasError={!!errors.username}
                     aria-invalid={!!errors.username}
@@ -261,7 +287,10 @@ export const LoginPage: React.FC = () => {
                   Mật khẩu
                 </Label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Lock
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    strokeWidth={1.65}
+                  />
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
@@ -276,12 +305,12 @@ export const LoginPage: React.FC = () => {
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
                     aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                   >
                     {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
+                      <EyeOff className="h-4 w-4" strokeWidth={1.65} />
                     ) : (
-                      <Eye className="h-4 w-4" />
+                      <Eye className="h-4 w-4" strokeWidth={1.65} />
                     )}
                   </button>
                 </div>
@@ -296,12 +325,12 @@ export const LoginPage: React.FC = () => {
                 type="submit"
                 disabled={submitting}
                 data-testid="btn-login-submit"
-                className="mt-2 w-full"
+                className="mt-2 h-10 w-full"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <LogIn className="h-4 w-4" />
+                  <LogIn className="h-4 w-4" strokeWidth={1.75} />
                 )}
                 <span>{submitting ? 'Đang xác thực…' : 'Đăng nhập'}</span>
               </Button>
@@ -309,7 +338,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <p className="text-center text-xs text-slate-500">
-            Cần hỗ trợ cấp lại mật khẩu hoặc phân quyền? Liên hệ Quản trị hệ
+            Cần cấp lại mật khẩu hoặc điều chỉnh phân quyền? Liên hệ Quản trị hệ
             thống.
           </p>
         </div>

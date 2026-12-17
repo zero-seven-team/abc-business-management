@@ -2,6 +2,7 @@ using AbcBusinessManagement.Application.Common.Models;
 using AbcBusinessManagement.Application.Contracts;
 using AbcBusinessManagement.Application.DTOs.AuditLogs;
 using AbcBusinessManagement.Application.DTOs.Contracts;
+using AbcBusinessManagement.Application.DTOs.Workflows;
 using AbcBusinessManagement.Application.Interfaces;
 using AbcBusinessManagement.Domain.Common;
 using AbcBusinessManagement.Domain.Constants;
@@ -17,6 +18,7 @@ public sealed class ContractService(
     ApplicationDbContext dbContext,
     ICurrentUserService currentUserService,
     IAuditLogService auditLogService,
+    IWorkflowEngineService workflowEngineService,
     ILogger<ContractService> logger) : IContractService
 {
     public async Task<PagedResult<ContractSummaryResponse>> GetContractsAsync(
@@ -313,6 +315,158 @@ public sealed class ContractService(
             .ToList();
 
         return MapToDetailResponse(contract, customer, orderedAttachments);
+    }
+
+    public async Task<SubmitContractResponse> SubmitAsync(
+        Guid id,
+        SubmitContractRequest? request = null,
+        string? idempotencyKey = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await workflowEngineService.SubmitDocumentAsync(
+            new SubmitDocumentWorkflowInput
+            {
+                DocumentTypeCode = DocumentTypeCodes.Contract,
+                DocumentId = id,
+                IdempotencyKey = idempotencyKey,
+                Note = request?.Note,
+                StepAssignees = request?.StepAssignees
+            },
+            cancellationToken);
+
+        return new SubmitContractResponse
+        {
+            ContractId = result.DocumentId,
+            ContractCode = result.DocumentCode,
+            ContractStatus = result.DocumentStatus,
+            IsIdempotentReplay = result.IsIdempotentReplay,
+            WorkflowInstance = result.WorkflowInstance
+        };
+    }
+
+    public async Task<ContractDetailResponse> CloneAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var source = await dbContext.Contracts
+            .AsNoTracking()
+            .Include(x => x.Customer)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (source is null)
+        {
+            throw new DomainException(
+                "CONTRACT_NOT_FOUND",
+                $"Không tìm thấy hợp đồng với mã định danh '{id}'.");
+        }
+
+        // Quy tắc CTR-04: Chỉ cho phép nhân bản từ hợp đồng đã bị Từ chối (Rejected)
+        if (!string.Equals(source.Status, ContractStatusConstants.Rejected, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException(
+                "CONTRACT_CLONE_FORBIDDEN",
+                $"Chỉ được phép nhân bản hợp đồng ở trạng thái Đã từ chối (Rejected). Hợp đồng '{source.ContractCode}' hiện đang ở trạng thái '{source.Status}'.");
+        }
+
+        if (source.Customer is null ||
+            !string.Equals(source.Customer.Status, AuditConstants.ActiveCustomerStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException(
+                "CUSTOMER_INACTIVE",
+                $"Khách hàng '{source.Customer?.CustomerCode}' hiện đang ngưng hoạt động (Inactive), không thể nhân bản hợp đồng mới.");
+        }
+
+        var actor = currentUserService.ActorDisplay;
+        var year = DateTime.UtcNow.Year;
+
+        for (var attempt = 1; attempt <= AuditConstants.MaxContractCodeRetries; attempt++)
+        {
+            var nextCode = await GenerateNextContractCodeAsync(year, cancellationToken);
+            var now = DateTime.UtcNow;
+
+            var cloned = new Contract
+            {
+                Id = Guid.NewGuid(),
+                ContractCode = nextCode,
+                ContractName = source.ContractName,
+                CustomerId = source.CustomerId,
+                EffectiveFrom = source.EffectiveFrom,
+                EffectiveTo = source.EffectiveTo,
+                ContractValue = source.ContractValue,
+                Currency = source.Currency,
+                PaymentTerms = source.PaymentTerms,
+                ServiceTerms = source.ServiceTerms,
+                Status = ContractStatusConstants.Draft,
+                CreatedBy = actor,
+                CreatedAt = now,
+                UpdatedBy = null,
+                UpdatedAt = null
+            };
+
+            dbContext.Contracts.Add(cloned);
+            auditLogService.AddEntry(new AuditLogEntryInput
+            {
+                EntityType = AuditActionConstants.EntityTypes.Contract,
+                EntityId = cloned.Id,
+                EntityCode = cloned.ContractCode,
+                Action = AuditActionConstants.Actions.Clone,
+                PreviousStatus = null,
+                NewStatus = cloned.Status,
+                NewValues = new
+                {
+                    sourceContractId = source.Id,
+                    sourceContractCode = source.ContractCode,
+                    cloned.ContractCode,
+                    cloned.ContractName,
+                    cloned.CustomerId,
+                    source.Customer.CustomerCode,
+                    CustomerName = source.Customer.CompanyName,
+                    cloned.EffectiveFrom,
+                    cloned.EffectiveTo,
+                    cloned.ContractValue,
+                    cloned.Currency,
+                    cloned.Status
+                },
+                Note = $"Nhân bản hợp đồng nháp {cloned.ContractCode} từ hợp đồng bị từ chối {source.ContractCode}."
+            });
+
+            try
+            {
+                await dbContext.SaveChangesAsync(cancellationToken);
+
+                logger.LogInformation(
+                    "Cloned rejected contract {SourceCode} ({SourceId}) into draft contract {ClonedCode} ({ClonedId}) by {Actor}",
+                    source.ContractCode,
+                    source.Id,
+                    cloned.ContractCode,
+                    cloned.Id,
+                    actor);
+
+                return MapToDetailResponse(cloned, source.Customer, []);
+            }
+            catch (DbUpdateException ex) when (IsContractCodeUniqueViolation(ex))
+            {
+                dbContext.Entry(cloned).State = EntityState.Detached;
+                foreach (var pendingAudit in dbContext.ChangeTracker.Entries<AuditLog>()
+                    .Where(e => e.State == EntityState.Added && e.Entity.EntityId == cloned.Id)
+                    .ToList())
+                {
+                    pendingAudit.State = EntityState.Detached;
+                }
+
+                logger.LogWarning(
+                    ex,
+                    "Contract code collision detected while cloning {SourceCode} to {ClonedCode} on attempt {Attempt}/{MaxRetries}",
+                    source.ContractCode,
+                    nextCode,
+                    attempt,
+                    AuditConstants.MaxContractCodeRetries);
+            }
+        }
+
+        throw new DomainException(
+            "CONTRACT_CODE_CONFLICT",
+            "Hệ thống đang xử lý nhiều yêu cầu cấp mã hợp đồng đồng thời. Vui lòng thử lại sau giây lát.");
     }
 
     private async Task<string> GenerateNextContractCodeAsync(int year, CancellationToken cancellationToken)

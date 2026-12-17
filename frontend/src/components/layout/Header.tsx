@@ -59,6 +59,12 @@ function getBreadcrumbMeta(pathname: string): BreadcrumbMeta {
       current: 'Danh mục khách hàng',
     };
   }
+  if (pathname.startsWith('/approvals')) {
+    return {
+      section: 'Phê duyệt',
+      current: 'Chờ tôi duyệt',
+    };
+  }
   if (pathname.startsWith('/audit-logs')) {
     return {
       section: 'Giám sát hệ thống',

@@ -1,29 +1,28 @@
 # ABC Business Management
 
 > **Hệ thống Quản lý Hoạt động Kinh doanh & Hợp đồng Thương mại — Công ty ABC Logistics**  
-> Ứng dụng web hỗ trợ số hóa toàn diện quy trình kinh doanh, quản lý khách hàng, vòng đời hợp đồng, phân quyền 6 phòng ban và nhật ký kiểm toán tập trung.
+> Ứng dụng web hỗ trợ số hóa toàn diện quy trình kinh doanh, quản lý khách hàng, vòng đời hợp đồng, phân quyền 6 phòng ban, quy trình phê duyệt động 2 tầng và nhật ký kiểm toán tập trung.
 
 ---
 
 ## 1. Tổng quan Dự án & Tiến độ Hiện tại
 
-Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính đến hết **Sprint 02**, nhóm đã hoàn thành **7 Product Backlog Items (`PB-01` .. `PB-07`, tổng 34 Story Points)**:
+Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính đến hết **Sprint 03**, nhóm đã hoàn thành **11 Product Backlog Items (`PB-01` .. `PB-10`, `PB-15`, tổng 58 / 172 Story Points — 33.7%)**:
 
 - **Sprint 01 (`PB-01` — 8 SP)**: Khởi tạo nền tảng Clean Architecture (.NET 10 + PostgreSQL + React/Vite), tạo hợp đồng mới ở trạng thái Bản nháp (`Draft`) kèm sinh mã tự động `HD-YYYY-NNN` (chống trùng đồng thời) và quy trình lưu 2 bước tải tệp đính kèm (`.pdf`, `.docx`, `.xlsx`, tối đa `20 MB/tệp`) có phục hồi lỗi từng phần.
-- **Sprint 02 (`PB-02` .. `PB-07` — 26 SP)**:
-  - `PB-02`: Xác thực **JWT Bearer (HS256)**, băm mật khẩu **PBKDF2**, tự động thu hồi phiên khi token hết hạn (`401`) hoặc tài khoản bị khóa (`403`).
-  - `PB-03`: Quản trị người dùng & phân quyền **RBAC 6 vai trò phòng ban** (`Sales`, `Operations`, `Accounting`, `Legal`, `Management`, `Admin`), chặn quản trị viên tự khóa (`422`).
-  - `PB-04`: Quản lý danh mục **Khách hàng & Đối tác** (tạo, cập nhật, kiểm tra trùng mã `409`, tạm ngưng/kích hoạt lại; chặn lập/sửa hợp đồng với khách hàng tạm ngưng `422`).
-  - `PB-05`: Danh sách hợp đồng phân trang, tìm kiếm, lọc theo khách hàng/trạng thái, xem chi tiết hợp đồng kèm tải xuống tệp đính kèm thật và Trang chủ kết nối dữ liệu thật.
-  - `PB-06`: Chỉnh sửa hợp đồng tuân thủ quy tắc **`CTR-01`** (chỉ cho phép chỉnh sửa và quản lý tệp ở trạng thái `Draft` hoặc `RevisionRequested`; các trạng thái khác trả `422 CONTRACT_EDIT_FORBIDDEN`).
-  - `PB-07`: Nhật ký hệ thống **Append-Only (`audit_logs`)** lưu snapshot JSON trước/sau thay đổi độc lập với dữ liệu hiển thị, cho phép Ban Giám đốc & Quản trị viên tra cứu chỉ đọc.
+- **Sprint 02 (`PB-02` .. `PB-07` — 26 SP)**: Xác thực **JWT Bearer (HS256)** & băm mật khẩu **PBKDF2**, quản trị người dùng & phân quyền **RBAC 6 phòng ban**, quản lý khách hàng (chống trùng mã `409`, chặn khách hàng `Inactive` `422`), danh sách/chi tiết/chỉnh sửa hợp đồng tuân thủ `CTR-01`, và nhật ký kiểm toán **Append-Only (`audit_logs`)** lưu snapshot `jsonb`.
+- **Sprint 03 (`PB-08`, `PB-09`, `PB-10`, `PB-15` — 24 SP)**:
+  - `PB-08`: Danh mục **Loại hồ sơ (`document_types`)** và **Động cơ Quy trình Phê duyệt Động 2 tầng** (`workflow_definitions` / `workflow_step_definitions` tách biệt với bản chụp thực thi `workflow_instances` / `workflow_step_instances`), cho phép cấu hình số bước tùy biến (1, 2, 3+ bước) và người duyệt mặc định theo vai trò mà không sửa mã nguồn.
+  - `PB-09`: Gửi duyệt hợp đồng (`POST /api/contracts/{id}/submit`) tuân thủ `CTR-02/03/04`, chống gửi trùng đồng thời bằng header `Idempotency-Key` + `pg_advisory_xact_lock` + 2 partial unique indexes PostgreSQL; hỗ trợ nhân bản hợp đồng `Rejected` sang bản nháp mới (`POST /api/contracts/{id}/clone`).
+  - `PB-10`: Hộp việc **Chờ tôi duyệt (`/approvals`)** và xử lý *Phê duyệt / Từ chối / Yêu cầu chỉnh sửa* bảo vệ **phân quyền theo ngữ cảnh `APR-01`** (chỉ đúng `AssigneeUserId` bước hiện tại được xử lý, Manager B không duyệt thay được Manager A dù cùng vai trò), chống nhảy bước/duyệt lại (`APR-02`), bắt buộc lý do ≥ 5 ký tự (`APR-03`), khóa hàng PostgreSQL `SELECT ... FOR UPDATE` + optimistic `Version` chống race condition.
+  - `PB-15`: Đề xuất và chốt phương án kỹ thuật cho **AI Agent (`PB-31` Sprint 08 — Trợ lý AI Rà soát Hồ sơ & Tra cứu Nghiệp vụ Read-Only có RBAC)** cùng quy chuẩn lưu trữ mã nguồn.
 
 ### Thành viên Nhóm Phát triển (`zero-seven-team`)
-1. **Trần Ngọc Long** (`LONGTRAN2700`) — Thiết lập Repo/Board, Thiết kế UI/UX Figma, Phát triển Frontend React.
-2. **Nguyễn Khả Như** (`KN12345N`) — Phân tích Nghiệp vụ (BA), Sơ đồ Use Case UML, Quản lý Dự án (PM) & Tài liệu tổng hợp.
-3. **Lê Quang Linh** (`linh285`) — Kiến trúc Backend Core, Thiết kế CSDL PostgreSQL, Migrations/Seed, JWT/RBAC Core, Audit Log Core & `ProblemDetails`.
-4. **Thạch Ý** (`ThachY-23120411`) — Thiết kế Class/Sequence UML, Xây dựng RESTful APIs (Auth, Users, Customers, Contracts & Attachments).
-5. **Đặng Hữu Phú** (`PhuHuuDang`) — Thiết kế Test Cases, Kiểm thử Tự động (Unit & Integration Tests PostgreSQL), GitHub Actions CI & Kiểm thử E2E.
+1. **Trần Ngọc Long** (`LONGTRAN2700`) — Thiết lập Repo/Board, Thiết kế UI/UX Figma, Phát triển Frontend React & Hệ thống Thiết kế ERP.
+2. **Nguyễn Khả Như** (`KN12345N`) — Phân tích Nghiệp vụ (BA), Sơ đồ Use Case UML, Đề xuất `PB-15`, Quản lý Dự án (PM) & Tài liệu tổng hợp.
+3. **Lê Quang Linh** (`linh285`) — Kiến trúc Backend Core, Thiết kế CSDL PostgreSQL, Migrations/Seed, JWT/RBAC, Audit Log Core, `WorkflowEngineService`, `ContractDocumentApprovalHandler` & `ProblemDetails`.
+4. **Thạch Ý** (`ThachY-23120411`) — Thiết kế Class/Sequence UML, Xây dựng RESTful APIs (Auth, Users, Customers, Contracts, DocumentTypes, WorkflowDefinitions & Approvals).
+5. **Đặng Hữu Phú** (`PhuHuuDang`) — Thiết kế Test Cases, Kiểm thử Tự động (Unit, Schema, Integration & Concurrency Tests `Task.WhenAll`), GitHub Actions CI & Kiểm thử E2E.
 
 ---
 
@@ -31,17 +30,17 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
 
 ### Backend
 - **Nền tảng**: .NET 10 (C# 13), ASP.NET Core Web API theo kiến trúc Clean Architecture (`Domain`, `Application`, `Infrastructure`, `Api`).
-- **Xác thực & Bảo mật**: `Microsoft.AspNetCore.Authentication.JwtBearer 10.0.14` (HS256), `PasswordHasher<User>` (PBKDF2-HMAC-SHA512), kiểm tra trạng thái tài khoản trực tiếp trên DB trong `OnTokenValidated`, phân quyền `[Authorize(Roles = ...)]`.
-- **ORM & Cơ sở dữ liệu**: Entity Framework Core `10.0.14`, PostgreSQL 16+ (`Npgsql`), cột `jsonb` cho snapshot `audit_logs`.
-- **Chuẩn hóa API & Giám sát**: RFC 7807 `ProblemDetails` / `ValidationProblemDetails` kèm `errorCode` và `traceId`, Request Logging ẩn thông tin nhạy cảm, Swagger UI hỗ trợ nhập Bearer Token.
+- **Xác thực & Bảo mật**: `Microsoft.AspNetCore.Authentication.JwtBearer 10.0.14` (HS256), `PasswordHasher<User>` (PBKDF2-HMAC-SHA512), kiểm tra trạng thái tài khoản trực tiếp trên DB trong `OnTokenValidated`, phân quyền RBAC 6 vai trò và phân quyền ngữ cảnh theo `AssigneeUserId`.
+- **ORM, Cơ sở dữ liệu & An toàn Đồng thời**: Entity Framework Core `10.0.14`, PostgreSQL 16/17 (`Npgsql`), cột `jsonb` cho `audit_logs`, khóa `pg_advisory_xact_lock`, khóa hàng `FOR UPDATE`, `IsConcurrencyToken()` trên `Version` và partial unique indexes chống double-submit.
+- **Chuẩn hóa API & Giám sát**: RFC 7807 `ProblemDetails` / `ValidationProblemDetails` kèm `errorCode` và `traceId`, Request Logging ẩn thông tin nhạy cảm, Swagger UI hỗ trợ Bearer Token.
 
 ### Frontend
 - **Nền tảng**: React 18, TypeScript 5.6, Vite 6, React Router v6 (`AuthProvider` & `ProtectedRoute`).
-- **Giao diện**: Tailwind CSS v4, bộ UI components chuẩn (`Button`, `Card`, `Badge`, `Alert`, `Input`, `Select`, `Textarea`), biểu tượng `lucide-react`.
-- **Biểu mẫu & Giao tiếp API**: React Hook Form + Zod schema validation, lưu tạm biểu mẫu vào `sessionStorage`, Axios interceptor tự động gắn Bearer Token và xử lý thu hồi phiên `401`/`403`.
+- **Giao diện ERP**: Tailwind CSS v4, phối cặp font `Inter` + `JetBrains Mono` (`tabular-nums`), biểu trưng SVG `AbcBrandMark`, bộ UI components chuẩn (`Button`, `Card`, `Badge`, `Alert`, `Input`, `Select`, `Textarea`), biểu tượng `lucide-react`.
+- **Biểu mẫu & Giao tiếp API**: React Hook Form + Zod schema validation, lưu tạm biểu mẫu vào `sessionStorage`, sinh `Idempotency-Key` (UUID v4) chống gửi duyệt trùng, Axios interceptor tự động gắn Bearer Token và xử lý thu hồi phiên `401`/`403`.
 
 ### Kiểm thử & CI/CD
-- **160 bài kiểm thử tự động**: `58` Backend Unit Tests + `16` API Error Handling Tests + `20` Infrastructure Schema/Security Tests + `60` PostgreSQL Integration Tests + `6` Frontend Regression Tests.
+- **202 bài kiểm thử tự động**: `70` Backend Unit Tests + `31` API Error Handling Tests + `23` Infrastructure Schema/Security Tests + `68` PostgreSQL Integration & Concurrency Tests (`Task.WhenAll`) + `10` Frontend Regression Tests.
 - **GitHub Actions CI** (`.github/workflows/ci.yml`): Tự động build Release, chạy toàn bộ 4 dự án test Backend trên container `postgres:16-alpine` (qua `TEST_POSTGRES_CONNECTION`) và kiểm tra `tsc -b && vite build` + `npm test` cho Frontend trên mọi Pull Request.
 
 ---
@@ -53,37 +52,39 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
 ├── backend/                                        # Mã nguồn Backend .NET 10 Web API
 │   ├── AbcBusinessManagement.sln                   # Solution chính gồm 4 project nguồn + 4 project test
 │   └── src/
-│       ├── AbcBusinessManagement.Api/              # Controllers, JWT Extensions, GlobalExceptionHandler, Swagger
-│       ├── AbcBusinessManagement.Application/      # DTOs, Interfaces, Validators (User, Customer, Contract), PagedResult
-│       ├── AbcBusinessManagement.Domain/           # Entities (User, Customer, Contract, ContractAttachment, AuditLog), Constants
-│       └── AbcBusinessManagement.Infrastructure/   # DbContext, EF Configurations, Migrations, Seed, JWT/PBKDF2/Audit/Domain Services
+│       ├── AbcBusinessManagement.Api/              # Controllers (Auth, Users, Customers, Contracts, AuditLogs, DocumentTypes, WorkflowDefinitions, Approvals), GlobalExceptionHandler
+│       ├── AbcBusinessManagement.Application/      # DTOs (Auth, Users, Customers, Contracts, AuditLogs, Workflows), Interfaces (IDocumentApprovalHandler, IWorkflowEngineService...), Validators
+│       ├── AbcBusinessManagement.Domain/           # Entities (10 bảng: User, Customer, Contract, ContractAttachment, AuditLog, DocumentType, WorkflowDefinition/Steps, WorkflowInstance/Steps), Constants
+│       └── AbcBusinessManagement.Infrastructure/   # DbContext, 10 EF Configurations, 3 Migrations, Seed Data, Services (WorkflowEngineService, ContractDocumentApprovalHandler, DocumentTypeService, WorkflowDefinitionService...)
 ├── frontend/                                       # Mã nguồn Giao diện React + TypeScript + Vite
 │   ├── src/
 │   │   ├── components/
+│   │   │   ├── approvals/                          # SubmitContractModal (Idempotency-Key), ApprovalDecisionModal (APR-03)
 │   │   │   ├── auth/                               # ProtectedRoute (kiểm soát đăng nhập & vai trò)
+│   │   │   ├── brand/                              # AbcBrandMark (biểu trưng SVG ABC Logistics)
 │   │   │   ├── contracts/                          # AttachmentDropzone
-│   │   │   ├── layout/                             # AppLayout, Sidebar (động theo 6 vai trò), Header (tìm kiếm nhanh & đăng xuất)
-│   │   │   └── ui/                                 # Button, Card, Badge (9 trạng thái HĐ), Alert, Input, Select, Textarea
+│   │   │   ├── layout/                             # AppLayout, Sidebar (badge đếm cá nhân chờ duyệt), Header
+│   │   │   └── ui/                                 # Button, Card, Badge, Alert, Input, Select, Textarea
 │   │   ├── context/                                # AuthContext (phiên JWT & tự làm mới /api/auth/me)
-│   │   ├── pages/                                  # LoginPage, DashboardPage, UsersAdminPage, CustomersPage,
-│   │   │                                           # ContractsListPage, CreateContractPage, ContractDetailPage, EditContractPage, AuditLogsPage
-│   │   ├── services/                               # apiClient, authStorage, authService, userService, customerService, contractService, auditLogService
-│   │   ├── types/                                  # common, auth, user, customer, contract, auditLog
+│   │   ├── pages/                                  # LoginPage, DashboardPage, UsersAdminPage, WorkflowsAdminPage, ApprovalsInboxPage,
+│   │   │                                           # CustomersPage, ContractsListPage, CreateContractPage, ContractDetailPage, EditContractPage, AuditLogsPage
+│   │   ├── services/                               # apiClient, authService, userService, customerService, contractService, auditLogService, workflowService, approvalService
+│   │   ├── types/                                  # common, auth, user, customer, contract, auditLog, workflow
 │   │   └── lib/                                    # contractSchema (Zod + DECIMAL(18,2)), utils (định dạng tiền/ngày VN)
-│   └── tests/                                      # contractSchema.test.cjs, sprint02Helpers.test.cjs
+│   └── tests/                                      # contractSchema.test.cjs, sprint02Helpers.test.cjs, sprint03Helpers.test.cjs
 ├── tests/backend/
-│   ├── AbcBusinessManagement.UnitTests/            # 58 Unit Tests (Contract, User, Customer validation & CTR-01)
-│   ├── AbcBusinessManagement.Api.Tests/            # 16 Error Handling & ProblemDetails Tests
-│   ├── AbcBusinessManagement.Infrastructure.Tests/ # 20 Schema Constraints, Migration & PasswordHashService Tests
-│   └── AbcBusinessManagement.IntegrationTests/     # 60 PostgreSQL Integration Tests (PB-01..PB-07)
+│   ├── AbcBusinessManagement.UnitTests/            # 70 Unit Tests (Contract, User, Customer, WorkflowConstants & CTR-01/04)
+│   ├── AbcBusinessManagement.Api.Tests/            # 31 Error Handling & Sprint 01–03 RFC 7807 ProblemDetails Tests
+│   ├── AbcBusinessManagement.Infrastructure.Tests/ # 23 Schema Constraints, Partial Unique Indexes, Migrations & PBKDF2 Tests
+│   └── AbcBusinessManagement.IntegrationTests/     # 68 PostgreSQL Integration & Task.WhenAll Concurrency Tests (PB-01..PB-10)
 ├── docs/
 │   ├── requirements/                               # Quy trình nghiệp vụ gốc (QTKD_DATH.pdf)
-│   ├── planning/                                   # Sprint_Plan.xlsx (Product Backlog 32 PBs, Sprint 01 & Sprint 02 Backlogs)
-│   ├── specs/                                      # Đặc tả nghiệp vụ & API Contract (Sprint 01, Sprint 02)
-│   ├── design/                                     # UI/UX Design Spec & Figma (sprint-01, sprint-02)
-│   ├── uml/                                        # Sơ đồ Use Case, Class Diagram & Sequence Diagram (Sprint 01, Sprint 02)
-│   ├── testing/                                    # Test Cases & E2E Test Execution Reports (Sprint 01, Sprint 02)
-│   └── reports/                                    # Sprint Completion Reports & Sprint Review/Retrospective (Sprint 01, Sprint 02)
+│   ├── planning/                                   # Sprint_Plan.xlsx (Product Backlog 32 PBs, Sprint 01–03 Backlogs)
+│   ├── specs/                                      # Đặc tả nghiệp vụ & API Contract (Sprint 01–03) & Đề xuất AI Agent (PB-15)
+│   ├── design/                                     # UI/UX Design Spec & Figma (sprint-01, sprint-02, sprint-03)
+│   ├── uml/                                        # Sơ đồ Use Case, Class Diagram, Sequence Diagram & State Machine (Sprint 01–03)
+│   ├── testing/                                    # Test Cases & E2E Test Execution Reports (Sprint 01–03)
+│   └── reports/                                    # Sprint Completion Reports & Sprint Review/Retrospective (Sprint 01–03)
 └── .github/workflows/ci.yml                        # GitHub Actions CI Pipeline
 ```
 
@@ -106,7 +107,7 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
    ```bash
    createdb -U postgres abc_business_management
    ```
-2. Kiểm tra/cập nhật chuỗi kết nối và cấu hình JWT trong `backend/src/AbcBusinessManagement.Api/appsettings.Development.json`:
+2. Kiểm tra/cập nhật chuỗi kết nối trong `backend/src/AbcBusinessManagement.Api/appsettings.Development.json`:
    ```json
    {
      "ConnectionStrings": {
@@ -114,8 +115,7 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
      }
    }
    ```
-   *(Cấu hình mặc định `Jwt` gồm `Issuer`, `Audience`, `SigningKey` và `AccessTokenMinutes = 60` đã được khai báo sẵn trong `appsettings.json` cho môi trường phát triển; khi triển khai thực tế cần ghi đè `Jwt:SigningKey` qua biến môi trường hoặc Secret Manager.)*
-3. Áp dụng toàn bộ EF Core Migrations (tự động tạo 5 bảng `customers`, `contracts`, `contract_attachments`, `users`, `audit_logs` và nạp dữ liệu mẫu):
+3. Áp dụng toàn bộ 3 EF Core Migrations (tự động tạo đủ 10 bảng nghiệp vụ & nạp toàn bộ dữ liệu mẫu):
    ```bash
    cd backend/src/AbcBusinessManagement.Infrastructure
    dotnet ef database update --startup-project ../AbcBusinessManagement.Api -- --environment Development
@@ -123,7 +123,7 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
 
 #### Dữ liệu mẫu đã nạp sẵn (Seed Data)
 
-**6 tài khoản phòng ban (mật khẩu lưu dạng băm PBKDF2):**
+**7 tài khoản phòng ban (mật khẩu lưu dạng băm PBKDF2):**
 
 | Vai trò (`Role`) | Tên đăng nhập | Email | Mật khẩu mặc định | Mã NV & Phòng ban |
 | :--- | :--- | :--- | :--- | :--- |
@@ -132,12 +132,17 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
 | `Operations` | `binh.tran` | `binh.tran@abclogistics.vn` | `Ops@123` | `NV-KT-001` — Phòng Khai thác |
 | `Accounting` | `chi.le` | `chi.le@abclogistics.vn` | `Acc@123` | `NV-KE-001` — Phòng Kế toán |
 | `Legal` | `dung.pham` | `dung.pham@abclogistics.vn` | `Legal@123` | `NV-PC-001` — Phòng Pháp chế |
-| `Management` | `huy.vo` | `huy.vo@abclogistics.vn` | `Director@123` | `BGD-001` — Ban Giám đốc |
+| `Management` | `huy.vo` | `huy.vo@abclogistics.vn` | `Director@123` | `BGD-001` — Ban Giám đốc (Manager A) |
+| `Management` | `lan.nguyen` | `lan.nguyen@abclogistics.vn` | `Director@123` | `BGD-002` — Ban Giám đốc (Manager B — kiểm chứng `APR-01`) |
 
 **3 khách hàng mẫu:**
-- `KH-ABC-001`: Công ty TNHH Vận tải Nam Việt (`Active`)
-- `KH-ABC-002`: Công ty CP Logistics Toàn Cầu (`Active`)
-- `KH-ABC-004`: Công ty TNHH Dịch vụ Kho vận Biển Đông (`Inactive` — dùng kiểm chứng chặn tạo/sửa hợp đồng)
+- `KH-ABC-001`: Công ty Cổ phần Chuỗi Cung Ứng Á Châu (`Active`)
+- `KH-ABC-002`: Công ty TNHH Xuất Nhập Khẩu Tân Cảng (`Active`)
+- `KH-ABC-004`: Công ty TNHH Dịch vụ Kho vận Biển Đông (`Inactive` — dùng kiểm chứng chặn tạo/sửa/gửi duyệt hợp đồng)
+
+**4 loại hồ sơ & 1 quy trình phê duyệt động mặc định:**
+- Loại hồ sơ: `CONTRACT` (`HD`), `ADDENDUM` (`PL`), `PRICE_LIST` (`BG`), `PAYMENT_STATEMENT` (`BTT`).
+- Quy trình đang kích hoạt cho `CONTRACT` (`v1`): **Bước 1** — *Rà soát pháp chế* (`Legal`, mặc định `dung.pham`) → **Bước 2** — *Phê duyệt Ban Giám đốc* (`Management`, mặc định `huy.vo`).
 
 ---
 
@@ -165,25 +170,25 @@ npm run dev
 
 ---
 
-## 6. Danh mục RESTful API Chính (Sprint 01 & Sprint 02)
+## 6. Danh mục RESTful API Chính (Sprint 01 – Sprint 03)
 
 | Nhóm API | Endpoint | Quyền truy cập (`RBAC`) | Mô tả chính |
 | :--- | :--- | :--- | :--- |
 | **Hệ thống** | `GET /api/health` | Công khai | Kiểm tra tình trạng dịch vụ Backend |
-| **Xác thực** | `POST /api/auth/login` | Công khai | Đăng nhập bằng username hoặc email, trả JWT Bearer + hồ sơ người dùng |
-| **Xác thực** | `GET /api/auth/me` | Đã đăng nhập (6 vai trò) | Lấy thông tin người dùng hiện tại từ JWT & kiểm tra trạng thái `Active` |
-| **Người dùng** | `GET/POST/PUT /api/users`, `PATCH /api/users/{id}/status` | Chỉ `Admin` | Danh sách phân trang/lọc, tạo/sửa tài khoản, khóa/mở khóa (chặn tự khóa `422`) |
-| **Khách hàng** | `GET /api/customers`, `GET /api/customers/{id}` | Đã đăng nhập (6 vai trò) | Tra cứu danh mục khách hàng (hỗ trợ `activeOnly`, `search`, `status`) |
-| **Khách hàng** | `POST/PUT /api/customers`, `PATCH /api/customers/{id}/status` | `Sales`, `Admin` | Tạo, cập nhật (chặn trùng mã `409`), tạm ngưng/kích hoạt lại khách hàng |
-| **Hợp đồng** | `GET /api/contracts`, `GET /api/contracts/{id}` | Đã đăng nhập (6 vai trò) | Danh sách phân trang/tìm kiếm/lọc và xem chi tiết hợp đồng |
-| **Hợp đồng** | `POST /api/contracts`, `PUT /api/contracts/{id}` | `Sales`, `Admin` | Tạo bản nháp (`HD-YYYY-NNN`) và chỉnh sửa tuân thủ `CTR-01` (`Draft`/`RevisionRequested`) |
-| **Tệp đính kèm** | `GET /api/contracts/{id}/attachments/{attId}/download` | Đã đăng nhập (6 vai trò) | Tải xuống tệp đính kèm gốc có xác thực JWT |
-| **Tệp đính kèm** | `POST .../attachments`, `DELETE .../attachments/{attId}` | `Sales`, `Admin` | Tải lên/xóa tệp đính kèm (chỉ cho phép ở `Draft`/`RevisionRequested`) |
+| **Xác thực** | `POST /api/auth/login`, `GET /api/auth/me` | Công khai / 6 vai trò | Đăng nhập cấp JWT Bearer; lấy hồ sơ hiện tại & kiểm tra trạng thái `Active` |
+| **Người dùng** | `GET/POST/PUT /api/users`, `PATCH /api/users/{id}/status` | Chỉ `Admin` | Quản trị tài khoản 6 phòng ban, khóa/mở khóa tức thì (chặn tự khóa `422`) |
+| **Khách hàng** | `GET /api/customers`, `POST/PUT/PATCH /api/customers/**` | 6 vai trò (đọc) / `Sales`, `Admin` (ghi) | Danh mục khách hàng, chặn trùng mã (`409`), tạm ngưng/kích hoạt lại |
+| **Hợp đồng** | `GET/POST/PUT /api/contracts/**`, `.../attachments/**` | 6 vai trò (đọc) / `Sales`, `Admin` (ghi) | Tạo nháp (`HD-YYYY-NNN`), phân trang/lọc, tải/xóa tệp, chỉnh sửa theo `CTR-01` |
+| **Gửi duyệt & Nhân bản** | `POST /api/contracts/{id}/submit`, `POST /api/contracts/{id}/clone` | `Sales`, `Admin` | Gửi duyệt kèm header `Idempotency-Key` (`201`/`200` chống double-submit, `CTR-02/03/04`); nhân bản bản `Rejected` thành `Draft` mới |
+| **Loại hồ sơ** | `GET /api/document-types`, `POST/PUT /api/document-types/**` | 6 vai trò (đọc) / `Admin` (ghi) | Cấu hình danh mục loại hồ sơ (`CONTRACT`, `ADDENDUM`, `PRICE_LIST`, `PAYMENT_STATEMENT`) |
+| **Quy trình Động** | `GET /api/workflow-definitions/**`, `POST/PUT/PATCH .../activate` | 6 vai trò (đọc & `/assignees`) / `Admin` (ghi) | Cấu hình động các bước phê duyệt, kích hoạt phiên bản áp dụng (1 bản active/loại hồ sơ) |
+| **Phê duyệt** | `GET /api/approvals/pending`, `GET .../instances/{id}`, `GET .../by-document` | Đã đăng nhập (6 vai trò) | Hộp việc chờ duyệt cá nhân và lịch sử đa vòng phê duyệt của hồ sơ |
+| **Quyết định Duyệt** | `POST /api/approvals/instances/{id}/steps/{stepId}/approve`, `.../reject`, `.../request-revision` | Đúng `AssigneeUserId` (`APR-01`) | Phê duyệt chuyển bước/hoàn tất (`APR-05`), từ chối/yêu cầu sửa bắt buộc lý do (`APR-03`), chống nhảy bước (`APR-02`) & khóa `FOR UPDATE` chống race condition |
 | **Nhật ký** | `GET /api/audit-logs` | `Management`, `Admin` | Tra cứu nhật ký thao tác append-only phân trang/lọc (chỉ đọc, không sửa/xóa) |
 
 ---
 
-## 7. Hướng dẫn Chạy Toàn bộ Bộ Kiểm thử Tự động (160 Tests)
+## 7. Hướng dẫn Chạy Toàn bộ Bộ Kiểm thử Tự động (202 Tests)
 
 ### 1. Chạy Unit Tests & API Error Handling Tests (không cần PostgreSQL)
 ```bash
@@ -191,8 +196,8 @@ dotnet test tests/backend/AbcBusinessManagement.UnitTests/AbcBusinessManagement.
 dotnet test tests/backend/AbcBusinessManagement.Api.Tests/AbcBusinessManagement.Api.Tests.csproj
 ```
 
-### 2. Chạy Infrastructure Tests & Integration Tests trên PostgreSQL thật
-Cả hai bộ kiểm thử `Infrastructure.Tests` và `IntegrationTests` đều ưu tiên đọc biến môi trường `TEST_POSTGRES_CONNECTION` (tự tạo database thử nghiệm tạm, chạy migration và tự xóa sau khi kết thúc — không bắt buộc bật Docker Desktop):
+### 2. Chạy Infrastructure Tests & Integration/Concurrency Tests trên PostgreSQL thật
+Cả hai bộ kiểm thử `Infrastructure.Tests` và `IntegrationTests` đều ưu tiên đọc biến môi trường `TEST_POSTGRES_CONNECTION` (tự tạo database thử nghiệm tạm, chạy migration và tự xóa sau khi kết thúc; nếu không đặt biến sẽ tự khởi chạy Testcontainers qua Docker):
 
 ```powershell
 # Trên Windows PowerShell (thay Password theo cấu hình PostgreSQL máy cá nhân):
@@ -220,9 +225,10 @@ npm test
 
 ## 8. Luồng Trải nghiệm Chính trên Giao diện Web
 
-1. **Đăng nhập (`/login`)**: Đăng nhập bằng một trong 6 tài khoản mẫu phòng ban; sai thông tin hiển thị lỗi rõ ràng, phiên hết hạn hoặc bị khóa tự chuyển về `/login` kèm thông báo cụ thể.
-2. **Tổng quan công việc (`/`)**: Hiển thị số liệu KPI và bảng hồ sơ hợp đồng gần đây trực tiếp từ `GET /api/contracts`, thanh `Sidebar` và `Header` tự động điều chỉnh quyền truy cập và nhãn phòng ban theo vai trò đăng nhập.
-3. **Quản trị Người dùng (`/admin/users` — chỉ `Admin`)**: Tạo/cập nhật tài khoản theo 6 phòng ban, khóa/mở khóa tài khoản có ghi chú kiểm toán và chống tự khóa tài khoản đang đăng nhập.
-4. **Khách hàng & Đối tác (`/customers`)**: Quản lý hồ sơ doanh nghiệp, người đại diện pháp luật, tìm kiếm/lọc theo trạng thái và tạm ngưng/kích hoạt lại khách hàng (`Sales`/`Admin`).
-5. **Quản lý Hợp đồng (`/contracts`, `/contracts/new`, `/contracts/:id`, `/contracts/:id/edit`)**: Tra cứu phân trang, tạo mới hợp đồng 2 bước, xem chi tiết và tải xuống tệp đính kèm thật, chỉnh sửa hợp đồng và quản lý tệp khi ở trạng thái *Bản nháp* hoặc *Yêu cầu chỉnh sửa* (có tự động lưu tạm vào `sessionStorage` và hộp thoại xác nhận khi hủy).
-6. **Nhật ký hệ thống (`/audit-logs` — chỉ `Management`/`Admin`)**: Tra cứu chỉ đọc toàn bộ lịch sử thao tác và xem so sánh JSON Trước/Sau thay đổi.
+1. **Đăng nhập (`/login`)**: Đăng nhập bằng một trong 7 tài khoản mẫu phòng ban; sai thông tin hiển thị lỗi chuẩn, phiên hết hạn hoặc bị khóa tự điều hướng về `/login`.
+2. **Tổng quan công việc (`/`)**: Dải KPI liền khối 4 chỉ số (gồm `Chờ tôi duyệt` liên kết thẳng `/approvals`), bảng hợp đồng gần đây và cột tác vụ ưu tiên theo vai trò.
+3. **Quản trị Hệ thống (`/admin/users`, `/admin/workflows` — chỉ `Admin`)**: Quản lý tài khoản 6 phòng ban và cấu hình động Danh mục loại hồ sơ & Quy trình phê duyệt nhiều bước (`Step Builder`) kèm kích hoạt phiên bản áp dụng.
+4. **Khách hàng & Đối tác (`/customers`)**: Quản lý hồ sơ doanh nghiệp, lọc nhanh theo trạng thái và tạm ngưng/kích hoạt lại khách hàng (`Sales`/`Admin`).
+5. **Quản lý Hợp đồng (`/contracts`, `/contracts/new`, `/contracts/:id`, `/contracts/:id/edit`)**: Lập hợp đồng nháp, đính kèm tệp, gửi duyệt chọn người xử lý theo bước (`Idempotency-Key`), theo dõi tiến độ đa vòng, chỉnh sửa khi `Draft`/`RevisionRequested` và nhân bản bản nháp mới khi bị `Rejected` (`CTR-04`).
+6. **Chờ tôi duyệt (`/approvals`)**: Hộp thư tập trung các hồ sơ đang giao đích danh cho người đăng nhập; phê duyệt, yêu cầu chỉnh sửa hoặc từ chối kèm lý do bắt buộc (`APR-01..05`).
+7. **Nhật ký hệ thống (`/audit-logs` — chỉ `Management`/`Admin`)**: Tra cứu chỉ đọc toàn bộ lịch sử nghiệp vụ Sprint 01–03 với nhãn tiếng Việt và so sánh dữ liệu JSON Trước/Sau thay đổi.

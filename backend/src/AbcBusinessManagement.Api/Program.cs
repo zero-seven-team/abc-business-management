@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using AbcBusinessManagement.Api.Authentication;
 using AbcBusinessManagement.Api.Errors;
 using AbcBusinessManagement.Api.Middleware;
@@ -7,11 +6,6 @@ using AbcBusinessManagement.Infrastructure;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
-
-if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
-{
-    builder.Configuration["Jwt:SigningKey"] = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-}
 
 builder.Logging.ClearProviders();
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
@@ -28,9 +22,9 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "ABC Business Management API - Sprint 02",
+        Title = "ABC Business Management API - Sprint 04",
         Version = "v1",
-        Description = "API quản lý nghiệp vụ kinh doanh, xác thực JWT, phân quyền RBAC, khách hàng, hợp đồng và nhật ký truy vết - Công ty ABC"
+        Description = "API quản lý nghiệp vụ kinh doanh, phê duyệt động 2 tầng, Outbox Pattern, thông báo bất đồng bộ và tự động hóa vòng đời hợp đồng - Công ty ABC"
     });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -47,11 +41,17 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+if (allowedOrigins is null || allowedOrigins.Length == 0)
+{
+    allowedOrigins = ["http://localhost:5173", "http://localhost:3000"];
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
     {
-        policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+        policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();
@@ -75,7 +75,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "ABC Business Management API - Sprint 02 v1");
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "ABC Business Management API - Sprint 04 v1");
     });
 }
 
@@ -89,7 +89,7 @@ app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "Healthy",
     service = "ABC Business Management API",
-    sprint = "Sprint 02"
+    sprint = "Sprint 04"
 })).WithTags("Health");
 
 app.Run();

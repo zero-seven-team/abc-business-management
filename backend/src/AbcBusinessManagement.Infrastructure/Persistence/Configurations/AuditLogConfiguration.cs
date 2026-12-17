@@ -25,7 +25,7 @@ public class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         builder.Property(x => x.EntityCode).HasColumnName("entity_code").HasMaxLength(100).IsRequired();
         builder.Property(x => x.Action).HasColumnName("action").HasMaxLength(50).IsRequired();
         builder.Property(x => x.ActorId).HasColumnName("actor_id");
-        builder.Property(x => x.ActorName).HasColumnName("actor_name").HasMaxLength(150).IsRequired();
+        builder.Property(x => x.ActorName).HasColumnName("actor_name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.ActorRole).HasColumnName("actor_role").HasMaxLength(50).IsRequired();
         builder.Property(x => x.PreviousStatus).HasColumnName("previous_status").HasMaxLength(50);
         builder.Property(x => x.NewStatus).HasColumnName("new_status").HasMaxLength(50);

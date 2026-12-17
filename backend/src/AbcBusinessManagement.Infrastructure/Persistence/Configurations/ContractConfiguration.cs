@@ -31,11 +31,16 @@ public class ContractConfiguration : IEntityTypeConfiguration<Contract>
         builder.Property(x => x.PaymentTerms).HasColumnName("payment_terms").HasColumnType("text").IsRequired();
         builder.Property(x => x.ServiceTerms).HasColumnName("service_terms").HasColumnType("text").IsRequired();
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("Draft").IsRequired();
-        builder.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100).IsRequired();
-        builder.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(100);
+        builder.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
+        builder.Property(x => x.UpdatedBy).HasColumnName("updated_by").HasMaxLength(200);
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone");
         builder.HasIndex(x => x.ContractCode).IsUnique().HasDatabaseName("ux_contracts_contract_code");
+        builder.HasIndex(x => new { x.Status, x.EffectiveFrom, x.EffectiveTo })
+            .HasDatabaseName("ix_contracts_status_effective_dates");
+        builder.HasIndex(x => x.CreatedAt)
+            .IsDescending()
+            .HasDatabaseName("ix_contracts_created_at");
         builder.HasOne(x => x.Customer).WithMany(x => x.Contracts).HasForeignKey(x => x.CustomerId)
             .OnDelete(DeleteBehavior.Restrict);
     }

@@ -429,3 +429,8 @@ FodyWeavers.xsd
 
 # Local workspace notes
 .local-notes/
+
+# Frontend build output & local file storage
+frontend/dist/
+uploads/
+storage/

@@ -97,6 +97,9 @@ public sealed class ApiDatabaseFixture : WebApplicationFactory<Program>, IAsyncL
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
+        builder.UseSetting("Jwt:SigningKey", "AbcBusinessManagement-IntegrationTests-SigningKey-32Chars!");
+        builder.UseSetting("BackgroundWorkers:EnableOutboxWorker", "false");
+        builder.UseSetting("BackgroundWorkers:EnableContractLifecycleWorker", "false");
     }
 
     async Task IAsyncLifetime.DisposeAsync()

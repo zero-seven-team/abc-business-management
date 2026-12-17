@@ -21,7 +21,7 @@ public class ContractAttachmentConfiguration : IEntityTypeConfiguration<Contract
         builder.Property(x => x.FilePath).HasColumnName("file_path").HasMaxLength(500).IsRequired();
         builder.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(150).IsRequired();
         builder.Property(x => x.FileSize).HasColumnName("file_size");
-        builder.Property(x => x.UploadedBy).HasColumnName("uploaded_by").HasMaxLength(100).IsRequired();
+        builder.Property(x => x.UploadedBy).HasColumnName("uploaded_by").HasMaxLength(200).IsRequired();
         builder.Property(x => x.UploadedAt).HasColumnName("uploaded_at").HasColumnType("timestamp with time zone");
         builder.HasIndex(x => x.StoredFileName).IsUnique().HasDatabaseName("ux_contract_attachments_stored_file_name");
         builder.HasOne(x => x.Contract).WithMany(x => x.Attachments).HasForeignKey(x => x.ContractId)

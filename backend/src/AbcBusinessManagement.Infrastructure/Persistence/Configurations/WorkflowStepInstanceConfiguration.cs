@@ -29,12 +29,12 @@ public class WorkflowStepInstanceConfiguration : IEntityTypeConfiguration<Workfl
         builder.Property(x => x.StepName).HasColumnName("step_name").HasMaxLength(150).IsRequired();
         builder.Property(x => x.RequiredRole).HasColumnName("required_role").HasMaxLength(30).IsRequired();
         builder.Property(x => x.AssigneeUserId).HasColumnName("assignee_user_id").IsRequired();
-        builder.Property(x => x.AssigneeName).HasColumnName("assignee_name").HasMaxLength(150).IsRequired();
+        builder.Property(x => x.AssigneeName).HasColumnName("assignee_name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue(WorkflowStepStatuses.Pending).IsRequired();
         builder.Property(x => x.Decision).HasColumnName("decision").HasMaxLength(30);
         builder.Property(x => x.Comment).HasColumnName("comment").HasColumnType("text");
         builder.Property(x => x.ActedByUserId).HasColumnName("acted_by_user_id");
-        builder.Property(x => x.ActedByName).HasColumnName("acted_by_name").HasMaxLength(150);
+        builder.Property(x => x.ActedByName).HasColumnName("acted_by_name").HasMaxLength(200);
         builder.Property(x => x.ActedAt).HasColumnName("acted_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.Version).HasColumnName("version").HasDefaultValue(1).IsRequired().IsConcurrencyToken();
 

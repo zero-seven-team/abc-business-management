@@ -30,7 +30,7 @@ public class WorkflowInstanceConfiguration : IEntityTypeConfiguration<WorkflowIn
         builder.Property(x => x.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue(WorkflowInstanceStatuses.InProgress).IsRequired();
         builder.Property(x => x.CurrentStepOrder).HasColumnName("current_step_order").HasDefaultValue(1).IsRequired();
         builder.Property(x => x.SubmittedByUserId).HasColumnName("submitted_by_user_id").IsRequired();
-        builder.Property(x => x.SubmittedByName).HasColumnName("submitted_by_name").HasMaxLength(150).IsRequired();
+        builder.Property(x => x.SubmittedByName).HasColumnName("submitted_by_name").HasMaxLength(200).IsRequired();
         builder.Property(x => x.SubmittedAt).HasColumnName("submitted_at").HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(x => x.CompletedAt).HasColumnName("completed_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.IdempotencyKey).HasColumnName("idempotency_key").HasMaxLength(100);

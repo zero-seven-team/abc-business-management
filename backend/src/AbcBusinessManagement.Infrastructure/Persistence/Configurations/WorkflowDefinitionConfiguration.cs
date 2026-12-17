@@ -20,7 +20,7 @@ public class WorkflowDefinitionConfiguration : IEntityTypeConfiguration<Workflow
         builder.Property(x => x.Version).HasColumnName("version").HasDefaultValue(1).IsRequired();
         builder.Property(x => x.IsActive).HasColumnName("is_active").HasDefaultValue(false).IsRequired();
         builder.Property(x => x.Description).HasColumnName("description").HasMaxLength(500);
-        builder.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(100).IsRequired();
+        builder.Property(x => x.CreatedBy).HasColumnName("created_by").HasMaxLength(200).IsRequired();
         builder.Property(x => x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         builder.Property(x => x.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone");
 

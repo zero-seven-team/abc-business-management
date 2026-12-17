@@ -546,22 +546,16 @@ export const EditContractPage: React.FC = () => {
       className="space-y-4"
     >
       {/* Page Header */}
-      <div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Chỉnh sửa hợp đồng
-          </h1>
-          <span className="rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-[#1D4ED8]">
-            {contract.contractCode}
-          </span>
-          <Badge variant={getContractBadgeVariant(contract.status)}>
-            {getContractStatusLabel(contract.status)}
-          </Badge>
-        </div>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Cập nhật thông tin thương mại, điều khoản và quản lý tệp đính kèm của
-          hợp đồng.
-        </p>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <h1 className="text-xl font-semibold leading-snug text-slate-900">
+          Chỉnh sửa hợp đồng
+        </h1>
+        <span className="rounded-md bg-blue-50/80 px-2 py-0.5 font-mono text-xs font-medium text-[#1D4ED8] ring-1 ring-inset ring-blue-200/80">
+          {contract.contractCode}
+        </span>
+        <Badge variant={getContractBadgeVariant(contract.status)}>
+          {getContractStatusLabel(contract.status)}
+        </Badge>
       </div>
 
       {formError && (

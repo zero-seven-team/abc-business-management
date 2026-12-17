@@ -11,8 +11,6 @@ import {
   PlayCircle,
   Plus,
   Search,
-  UserCheck,
-  UserMinus,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -302,86 +300,25 @@ export const CustomersPage: React.FC = () => {
     <div className="space-y-4">
       {/* Header & Primary Action */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Khách hàng &amp; Đối tác
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Quản lý danh mục doanh nghiệp đối tác, thông tin pháp lý và trạng
-            thái giao dịch.
-          </p>
+          <span className="font-mono text-xs text-slate-500 tabular-nums">
+            {kpi.total} doanh nghiệp
+          </span>
         </div>
 
         {canManageCustomers && (
           <Button
             onClick={openCreateModal}
             data-testid="btn-add-customer"
-            className="shrink-0 shadow-xs"
+            className="shrink-0"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
             <span>Thêm khách hàng</span>
           </Button>
         )}
-      </div>
-
-      {/* 3 KPI Summary Cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Tổng khách hàng
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#1D4ED8]">
-              <Building2 className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(kpi.total).padStart(2, '0')}
-            </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Doanh nghiệp đối tác
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Đang hoạt động
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#16A34A]">
-              <UserCheck className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(kpi.active).padStart(2, '0')}
-            </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Đủ điều kiện ký HĐ
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">
-              Tạm ngưng
-            </span>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-              <UserMinus className="h-4 w-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
-              {String(kpi.inactive).padStart(2, '0')}
-            </span>
-            <span className="text-xs text-slate-500 whitespace-nowrap">
-              Ngưng lập hợp đồng mới
-            </span>
-          </div>
-        </Card>
       </div>
 
       {toast && (
@@ -402,24 +339,27 @@ export const CustomersPage: React.FC = () => {
 
       {/* Search + Status Tabs + Table */}
       <Card>
-        <div className="flex flex-col gap-3 border-b border-[#E2E8F0] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-slate-200/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              strokeWidth={1.65}
+            />
             <Input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã khách hàng, tên công ty, MST, người đại diện..."
+              placeholder="Tìm mã KH, doanh nghiệp, MST..."
               className="h-9 pl-9 text-xs"
             />
           </div>
 
-          <div className="inline-flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
+          <div className="inline-flex shrink-0 items-center rounded-lg border border-slate-200/70 bg-slate-100/80 p-0.5">
             {(
               [
-                { key: 'ALL', label: `Tất cả (${kpi.total})` },
-                { key: 'Active', label: `Đang hoạt động (${kpi.active})` },
-                { key: 'Inactive', label: `Tạm ngưng (${kpi.inactive})` },
+                { key: 'ALL', label: 'Tất cả', count: kpi.total },
+                { key: 'Active', label: 'Đang hoạt động', count: kpi.active },
+                { key: 'Inactive', label: 'Tạm ngưng', count: kpi.inactive },
               ] as const
             ).map((tab) => (
               <button
@@ -427,13 +367,16 @@ export const CustomersPage: React.FC = () => {
                 type="button"
                 onClick={() => setStatusTab(tab.key)}
                 className={cn(
-                  'cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-all',
+                  'flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors',
                   statusTab === tab.key
-                    ? 'bg-white font-semibold text-slate-900 shadow-xs'
+                    ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
                     : 'text-slate-600 hover:text-slate-900'
                 )}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                  {tab.count}
+                </span>
               </button>
             ))}
           </div>
@@ -452,82 +395,98 @@ export const CustomersPage: React.FC = () => {
               <span>Đang tải danh sách khách hàng…</span>
             </div>
           ) : filteredCustomers.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
-              <Building2 className="mx-auto h-9 w-9 text-slate-300" />
-              <div className="text-sm font-semibold text-slate-700">
+            <div className="space-y-1.5 py-12 text-center">
+              <Building2 className="mx-auto h-8 w-8 text-slate-300" strokeWidth={1.5} />
+              <div className="text-sm font-medium text-slate-700">
                 Không tìm thấy khách hàng phù hợp
               </div>
               <p className="text-xs text-slate-500">
-                Thử điều chỉnh từ khóa tìm kiếm hoặc chuyển sang nhóm trạng thái
-                khác.
+                Thử đổi từ khóa tìm kiếm hoặc chọn nhóm trạng thái khác
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
-                    <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
-                      Mã khách hàng
+                  <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
+                    <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">
+                      Mã KH
                     </th>
-                    <th className="py-2.5 px-3">Tên doanh nghiệp &amp; Địa chỉ</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Mã số thuế</th>
-                    <th className="py-2.5 px-3">Người đại diện &amp; Liên hệ</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">Trạng thái</th>
-                    <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                    <th className="py-2.5 px-2">Doanh nghiệp &amp; Địa chỉ</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Mã số thuế</th>
+                    <th className="py-2.5 px-2">Đại diện &amp; Liên hệ</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">Trạng thái</th>
+                    <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
                       Thao tác
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-xs">
+                <tbody className="divide-y divide-slate-200/70 text-xs">
                   {filteredCustomers.map((customer) => {
                     const isActive = customer.status === 'Active';
                     return (
                       <tr
                         key={customer.id}
-                        className="transition-colors hover:bg-slate-50/80"
+                        className="transition-colors hover:bg-slate-50/90"
                       >
-                        <td className="py-2.5 pl-5 pr-3 font-semibold text-[#1D4ED8] whitespace-nowrap">
+                        <td className="py-2.5 pl-4 pr-2 font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
                           {customer.customerCode}
                         </td>
-                        <td className="py-2.5 px-3 max-w-xs">
-                          <div className="font-semibold text-slate-900">
+                        <td className="py-2.5 px-2 max-w-[200px] xl:max-w-[250px]">
+                          <div
+                            className="truncate font-medium text-slate-900"
+                            title={customer.companyName}
+                          >
                             {customer.companyName}
                           </div>
                           {customer.address && (
-                            <div className="mt-0.5 truncate text-[11px] text-slate-500">
+                            <div
+                              className="mt-0.5 truncate text-[11px] text-slate-500"
+                              title={customer.address}
+                            >
                               {customer.address}
                             </div>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 whitespace-nowrap">
+                        <td className="py-2.5 px-2 font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
                           {customer.taxCode}
                         </td>
-                        <td className="py-2.5 px-3">
-                          <div className="font-medium text-slate-800">
+                        <td className="py-2.5 px-2 max-w-[165px] xl:max-w-[215px]">
+                          <div
+                            className="truncate font-medium text-slate-800"
+                            title={
+                              customer.legalRepresentative ||
+                              customer.contactPerson ||
+                              undefined
+                            }
+                          >
                             {customer.legalRepresentative ||
                               customer.contactPerson ||
                               '—'}
                           </div>
-                          <div className="mt-0.5 text-[11px] text-slate-500">
+                          <div
+                            className="mt-0.5 truncate text-[11px] text-slate-500 tabular-nums"
+                            title={`${customer.contactPhone ?? ''}${customer.contactEmail ? ` · ${customer.contactEmail}` : ''}`}
+                          >
                             {customer.contactPhone}
                             {customer.contactEmail
-                              ? ` • ${customer.contactEmail}`
+                              ? ` · ${customer.contactEmail}`
                               : ''}
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 whitespace-nowrap">
+                        <td className="py-2.5 px-2 whitespace-nowrap">
                           <Badge variant={isActive ? 'Active' : 'Inactive'}>
                             {isActive ? 'Đang hoạt động' : 'Tạm ngưng'}
                           </Badge>
                         </td>
-                        <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => setViewingCustomer(customer)}
                               title="Xem chi tiết hồ sơ khách hàng"
+                              className="gap-1 px-2"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               <span>Xem</span>
@@ -539,6 +498,7 @@ export const CustomersPage: React.FC = () => {
                                   variant="secondary"
                                   size="sm"
                                   onClick={() => openEditModal(customer)}
+                                  className="gap-1 px-2"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
                                   <span>Sửa</span>
@@ -553,6 +513,7 @@ export const CustomersPage: React.FC = () => {
                                     setStatusError(null);
                                   }}
                                   className={cn(
+                                    'gap-1 px-2',
                                     isActive
                                       ? 'border-amber-200 text-[#D97706] hover:bg-amber-50 hover:text-[#B45309]'
                                       : 'border-emerald-200 text-[#16A34A] hover:bg-emerald-50 hover:text-[#15803D]'
@@ -596,7 +557,7 @@ export const CustomersPage: React.FC = () => {
             <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-[#1D4ED8]">
+                  <span className="font-mono text-xs font-medium text-[#1D4ED8]">
                     {viewingCustomer.customerCode}
                   </span>
                   <Badge
@@ -613,7 +574,7 @@ export const CustomersPage: React.FC = () => {
                 </div>
                 <h2
                   id="view-customer-title"
-                  className="mt-1 text-base font-bold text-slate-900"
+                  className="mt-1 text-base font-semibold leading-snug text-slate-900"
                 >
                   {viewingCustomer.companyName}
                 </h2>
@@ -715,15 +676,14 @@ export const CustomersPage: React.FC = () => {
               <div>
                 <h2
                   id="customer-form-title"
-                  className="text-base font-bold text-slate-900"
+                  className="text-base font-semibold leading-snug text-slate-900"
                 >
                   {editingCustomer
                     ? 'Cập nhật hồ sơ khách hàng'
                     : 'Thêm khách hàng & đối tác mới'}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Nhập đầy đủ thông tin pháp lý và đầu mối liên hệ của doanh
-                  nghiệp.
+                  Nhập thông tin pháp lý và đầu mối liên hệ doanh nghiệp
                 </p>
               </div>
               <button

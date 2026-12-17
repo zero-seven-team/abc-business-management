@@ -8,7 +8,6 @@ import {
   History,
   Loader2,
   Search,
-  ShieldCheck,
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,6 +22,7 @@ import {
   AUDIT_ENTITY_TYPE_LABELS,
   getAuditActionLabel,
   getAuditEntityLabel,
+  getAuditStatusLabel,
   type AuditLogItem,
 } from '@/types/auditLog';
 import { getRoleMetadata } from '@/types/auth';
@@ -40,14 +40,22 @@ function formatJsonPretty(raw?: string | null): string {
 function getActionBadgeStyle(action: string): string {
   switch (action) {
     case 'CREATE':
+    case 'APPROVE':
+    case 'ACTIVATE':
       return 'bg-emerald-50 text-emerald-800';
     case 'UPDATE':
+    case 'CLONE':
       return 'bg-blue-50 text-blue-700';
     case 'UPLOAD_ATTACHMENT':
+    case 'APPROVE_STEP':
       return 'bg-sky-50 text-sky-800';
     case 'DELETE_ATTACHMENT':
+    case 'REJECT':
+      return 'bg-red-50 text-red-700';
+    case 'REQUEST_REVISION':
       return 'bg-rose-50 text-rose-700';
     case 'STATUS_CHANGE':
+    case 'SUBMIT':
       return 'bg-amber-50 text-amber-800';
     case 'LOGIN':
       return 'bg-violet-50 text-violet-800';
@@ -120,32 +128,39 @@ export const AuditLogsPage: React.FC = () => {
     <div className="space-y-4">
       {/* Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Nhật ký hệ thống
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Theo dõi lịch sử thao tác bất biến trên hợp đồng, khách hàng, người
-            dùng và hoạt động đăng nhập.
-          </p>
+          {!loading && (
+            <span className="font-mono text-xs text-slate-500 tabular-nums">
+              {totalItems} bản ghi
+            </span>
+          )}
         </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-slate-600 whitespace-nowrap">
-          <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
-          <span>Chế độ chỉ đọc • Dữ liệu đối soát</span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-200/90 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 whitespace-nowrap">
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-1.5 rounded-full bg-[#16A34A]"
+          />
+          <span>Dữ liệu đối soát · Chỉ đọc</span>
         </span>
       </div>
 
       <Card>
         {/* Filter Toolbar */}
-        <div className="flex flex-col gap-2.5 border-b border-[#E2E8F0] p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2.5 border-b border-slate-200/80 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative flex-1 lg:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              strokeWidth={1.65}
+            />
             <Input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã hồ sơ, người thực hiện, ghi chú..."
+              placeholder="Tìm mã hồ sơ, người thao tác..."
               className="h-9 pl-9 text-xs"
             />
           </div>
@@ -158,7 +173,8 @@ export const AuditLogsPage: React.FC = () => {
                 setEntityType(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-44 text-xs"
+              wrapperClassName="w-full sm:w-44 shrink-0"
+              className="h-9 text-xs"
             >
               <option value="">Tất cả đối tượng</option>
               {Object.entries(AUDIT_ENTITY_TYPE_LABELS).map(([key, label]) => (
@@ -175,7 +191,8 @@ export const AuditLogsPage: React.FC = () => {
                 setAction(e.target.value);
                 setPage(1);
               }}
-              className="h-9 w-48 text-xs"
+              wrapperClassName="w-full sm:w-48 shrink-0"
+              className="h-9 text-xs"
             >
               <option value="">Tất cả hành động</option>
               {Object.entries(AUDIT_ACTION_LABELS).map(([key, label]) => (
@@ -217,13 +234,13 @@ export const AuditLogsPage: React.FC = () => {
               <span>Đang tải dữ liệu nhật ký…</span>
             </div>
           ) : logs.length === 0 ? (
-            <div className="space-y-2 py-14 text-center">
-              <History className="mx-auto h-9 w-9 text-slate-300" />
-              <div className="text-sm font-semibold text-slate-700">
+            <div className="space-y-1.5 py-14 text-center">
+              <History className="mx-auto h-8 w-8 text-slate-300" strokeWidth={1.5} />
+              <div className="text-sm font-medium text-slate-700">
                 Chưa có bản ghi nhật ký phù hợp
               </div>
               <p className="text-xs text-slate-500">
-                Thử điều chỉnh bộ lọc đối tượng, hành động hoặc từ khóa tra cứu.
+                Thử đổi bộ lọc đối tượng, hành động hoặc từ khóa tra cứu
               </p>
             </div>
           ) : (
@@ -231,7 +248,7 @@ export const AuditLogsPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left">
                   <thead>
-                    <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-600">
+                    <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
                       <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
                         Thời điểm
                       </th>
@@ -249,19 +266,19 @@ export const AuditLogsPage: React.FC = () => {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] text-xs">
+                  <tbody className="divide-y divide-slate-200/70 text-xs">
                     {logs.map((log) => {
                       const roleMeta = getRoleMetadata(log.actorRole);
                       return (
                         <tr
                           key={log.id}
-                          className="transition-colors hover:bg-slate-50/80"
+                          className="transition-colors hover:bg-slate-50/90"
                         >
-                          <td className="py-2.5 pl-5 pr-3 text-slate-600 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 pl-5 pr-3 font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
                             {formatDateTimeVN(log.occurredAt)}
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="font-semibold text-slate-900">
+                            <div className="font-medium text-slate-900">
                               {log.actorName}
                             </div>
                             <div className="mt-0.5 text-[11px] text-slate-500">
@@ -269,7 +286,7 @@ export const AuditLogsPage: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-2.5 px-3 whitespace-nowrap">
-                            <div className="font-semibold text-[#1D4ED8]">
+                            <div className="font-mono text-xs font-medium text-[#1D4ED8]">
                               {log.entityCode || '—'}
                             </div>
                             <div className="mt-0.5 text-[11px] text-slate-500">
@@ -279,7 +296,7 @@ export const AuditLogsPage: React.FC = () => {
                           <td className="py-2.5 px-3 whitespace-nowrap">
                             <span
                               className={cn(
-                                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
                                 getActionBadgeStyle(log.action)
                               )}
                             >
@@ -288,11 +305,19 @@ export const AuditLogsPage: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3 whitespace-nowrap text-slate-600">
                             {log.previousStatus || log.newStatus ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-medium">
-                                <span>{log.previousStatus || '—'}</span>
+                              <span className="inline-flex items-center gap-1 text-[11px]">
+                                <span className="text-slate-500">
+                                  {getAuditStatusLabel(
+                                    log.previousStatus,
+                                    log.entityType
+                                  )}
+                                </span>
                                 <ArrowRight className="h-3 w-3 text-slate-400" />
-                                <span className="font-semibold text-slate-900">
-                                  {log.newStatus || '—'}
+                                <span className="font-medium text-slate-900">
+                                  {getAuditStatusLabel(
+                                    log.newStatus,
+                                    log.entityType
+                                  )}
                                 </span>
                               </span>
                             ) : (
@@ -320,14 +345,14 @@ export const AuditLogsPage: React.FC = () => {
               </div>
 
               {/* Pagination */}
-              <div className="flex flex-col gap-3 border-t border-[#E2E8F0] px-5 py-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-slate-200/80 px-5 py-3 text-xs text-slate-600 md:flex-row md:items-center md:justify-between">
                 <div className="whitespace-nowrap">
-                  Hiển thị <strong className="text-slate-900">{startItem}–{endItem}</strong>{' '}
-                  trong tổng số <strong className="text-slate-900">{totalItems}</strong>{' '}
+                  Hiển thị <strong className="font-mono font-medium text-slate-900">{startItem}–{endItem}</strong>{' '}
+                  trong tổng số <strong className="font-mono font-medium text-slate-900">{totalItems}</strong>{' '}
                   bản ghi
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                   <div className="flex items-center gap-1.5 whitespace-nowrap">
                     <span>Số dòng:</span>
                     <Select
@@ -337,7 +362,8 @@ export const AuditLogsPage: React.FC = () => {
                         setPageSize(Number(e.target.value));
                         setPage(1);
                       }}
-                      className="h-8 w-16 text-xs"
+                      wrapperClassName="w-[70px] shrink-0"
+                      className="h-8 py-1.5 text-xs font-mono"
                     >
                       <option value="10">10</option>
                       <option value="20">20</option>
@@ -355,7 +381,7 @@ export const AuditLogsPage: React.FC = () => {
                       <ChevronLeft className="h-3.5 w-3.5" />
                       <span>Trước</span>
                     </Button>
-                    <span className="px-2 font-medium text-slate-700 whitespace-nowrap">
+                    <span className="px-2 font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
                       Trang {page} / {totalPages}
                     </span>
                     <Button
@@ -387,12 +413,12 @@ export const AuditLogsPage: React.FC = () => {
             <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-[#1D4ED8]">
+                  <span className="font-mono text-xs font-medium text-[#1D4ED8]">
                     {selectedLog.entityCode || selectedLog.entityId}
                   </span>
                   <span
                     className={cn(
-                      'rounded-md px-2 py-0.5 text-[11px] font-semibold',
+                      'rounded-md px-2 py-0.5 text-[11px] font-medium',
                       getActionBadgeStyle(selectedLog.action)
                     )}
                   >
@@ -401,7 +427,7 @@ export const AuditLogsPage: React.FC = () => {
                 </div>
                 <h2
                   id="audit-detail-title"
-                  className="mt-1 text-base font-bold text-slate-900"
+                  className="mt-1 text-base font-semibold leading-snug text-slate-900"
                 >
                   Chi tiết bản ghi nhật ký —{' '}
                   {getAuditEntityLabel(selectedLog.entityType)}
@@ -436,9 +462,16 @@ export const AuditLogsPage: React.FC = () => {
                 </div>
                 <div>
                   <div className="text-slate-500">Chuyển trạng thái</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {selectedLog.previousStatus || '—'} →{' '}
-                    {selectedLog.newStatus || '—'}
+                  <div className="mt-0.5 font-medium text-slate-900">
+                    {getAuditStatusLabel(
+                      selectedLog.previousStatus,
+                      selectedLog.entityType
+                    )}{' '}
+                    →{' '}
+                    {getAuditStatusLabel(
+                      selectedLog.newStatus,
+                      selectedLog.entityType
+                    )}
                   </div>
                 </div>
                 {selectedLog.note && (

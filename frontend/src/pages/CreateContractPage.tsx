@@ -468,14 +468,11 @@ export const CreateContractPage: React.FC = () => {
       {/* Page Header */}
       <div>
         <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Tạo hợp đồng mới
           </h1>
           <Badge variant="Draft">Bản nháp</Badge>
         </div>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Khởi tạo hồ sơ hợp đồng ở trạng thái Bản nháp trước khi trình duyệt.
-        </p>
       </div>
 
       {/* Banner trạng thái */}

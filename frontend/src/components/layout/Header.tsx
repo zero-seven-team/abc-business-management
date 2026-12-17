@@ -71,6 +71,12 @@ function getBreadcrumbMeta(pathname: string): BreadcrumbMeta {
       current: 'Người dùng & Phân quyền',
     };
   }
+  if (pathname.startsWith('/admin/workflows')) {
+    return {
+      section: 'Quản trị hệ thống',
+      current: 'Loại hồ sơ & Quy trình duyệt',
+    };
+  }
   return {
     section: 'Không gian làm việc',
     current: 'Tổng quan nghiệp vụ',
@@ -119,44 +125,47 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
   const roleMeta = getRoleMetadata(user?.role);
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between gap-4 border-b border-[#E2E8F0] bg-[#FFFFFF] px-6">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="sticky top-0 z-20 flex h-14 w-full items-center justify-between gap-3 border-b border-slate-200/90 bg-[#FFFFFF] px-4 sm:px-6">
+      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <button
           type="button"
           aria-label="Mở menu điều hướng"
           onClick={onOpenMenu}
           className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
         >
-          <Menu className="h-4.5 w-4.5" />
+          <Menu className="h-4.5 w-4.5" strokeWidth={1.75} />
         </button>
 
         {/* Dynamic Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-2 text-xs whitespace-nowrap"
+          className="flex min-w-0 items-center gap-1.5 text-xs whitespace-nowrap"
         >
           <Link
             to="/"
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
             title="Về trang chủ"
           >
-            <Home className="h-4 w-4" />
+            <Home className="h-4 w-4" strokeWidth={1.65} />
           </Link>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+          <ChevronRight
+            className="hidden h-3.5 w-3.5 shrink-0 text-slate-300 sm:inline"
+            strokeWidth={1.75}
+          />
           {breadcrumb.sectionTo ? (
             <Link
               to={breadcrumb.sectionTo}
-              className="font-medium text-slate-500 whitespace-nowrap transition-colors hover:text-[#1D4ED8]"
+              className="hidden font-normal text-slate-500 whitespace-nowrap transition-colors hover:text-[#1D4ED8] sm:inline"
             >
               {breadcrumb.section}
             </Link>
           ) : (
-            <span className="font-medium text-slate-500 whitespace-nowrap">
+            <span className="hidden font-normal text-slate-500 whitespace-nowrap sm:inline">
               {breadcrumb.section}
             </span>
           )}
-          <span className="text-slate-300">/</span>
-          <span className="font-semibold text-slate-700 whitespace-nowrap">
+          <span className="hidden text-slate-300 sm:inline">/</span>
+          <span className="truncate font-medium text-slate-800 whitespace-nowrap">
             {breadcrumb.current}
           </span>
         </nav>
@@ -165,17 +174,20 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
       {/* Center Search Bar */}
       <form
         onSubmit={handleQuickSearchSubmit}
-        className="hidden w-72 items-center md:flex lg:w-96"
+        className="hidden w-64 shrink-0 items-center lg:flex xl:w-88"
       >
         <div className="relative w-full">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            strokeWidth={1.65}
+          />
           <input
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm mã hợp đồng, tên hợp đồng, khách hàng..."
+            placeholder="Tìm mã hợp đồng, khách hàng..."
             aria-label="Tìm kiếm nhanh hợp đồng"
-            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#1D4ED8] focus:bg-white focus:outline-none"
+            className="h-8.5 w-full rounded-lg border border-slate-200/90 bg-[#F8FAFC] pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
           />
         </div>
       </form>
@@ -190,45 +202,52 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
           onClick={() => setMenuOpen((prev) => !prev)}
           data-testid="header-user-profile"
           aria-expanded={menuOpen}
-          className="flex cursor-pointer items-center gap-2.5 rounded-lg py-1 pl-1.5 pr-2 transition-colors hover:bg-slate-100 whitespace-nowrap"
+          className="flex cursor-pointer items-center gap-2 rounded-lg py-1 pl-1.5 pr-2 transition-colors hover:bg-slate-100 whitespace-nowrap"
         >
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-[#1D4ED8]">
+          <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full border border-blue-200/80 bg-blue-50 text-[11px] font-semibold text-[#1D4ED8]">
             {getInitials(user?.fullName)}
           </div>
-          <div className="text-left whitespace-nowrap">
-            <div className="text-xs font-bold leading-tight text-slate-900 whitespace-nowrap">
+          <div className="hidden text-left whitespace-nowrap sm:block">
+            <div className="text-xs font-medium leading-tight text-slate-900 whitespace-nowrap">
               {user?.fullName || 'Người dùng'}
             </div>
-            <div className="text-[11px] leading-tight text-slate-500 whitespace-nowrap">
-              {roleMeta.shortTitle}
-              {user?.employeeCode ? ` (${user.employeeCode})` : ''}
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight text-slate-500 whitespace-nowrap">
+              <span>{roleMeta.shortTitle}</span>
+              {user?.employeeCode && (
+                <span className="font-mono text-[10.5px] text-slate-400">
+                  {user.employeeCode}
+                </span>
+              )}
             </div>
           </div>
-          <ChevronDown className="ml-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+          <ChevronDown
+            className="h-3.5 w-3.5 shrink-0 text-slate-400"
+            strokeWidth={1.75}
+          />
         </button>
 
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 top-12 z-30 w-64 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-lg"
+            className="absolute right-0 top-12 z-30 w-64 rounded-xl border border-slate-200/90 bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
           >
             <div className="rounded-lg bg-[#F8FAFC] px-3 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
-                <UserIcon className="h-3.5 w-3.5 text-slate-400" />
+              <div className="flex items-center gap-2 text-xs font-medium text-slate-900">
+                <UserIcon className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.65} />
                 <span className="truncate">{user?.fullName}</span>
               </div>
               <div className="mt-1 truncate text-[11px] text-slate-500">
                 {user?.email}
               </div>
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-medium text-slate-600">
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8]" />
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-slate-600">
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.65} />
                 <span className="truncate">
                   {user?.department || roleMeta.defaultDepartment}
                 </span>
               </div>
             </div>
 
-            <div className="my-1.5 h-px bg-[#E2E8F0]" />
+            <div className="my-1.5 h-px bg-slate-200/80" />
 
             <button
               type="button"
@@ -238,9 +257,9 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
                 setMenuOpen(false);
                 logout();
               }}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-[#DC2626] transition-colors hover:bg-red-50"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#DC2626] transition-colors hover:bg-red-50"
             >
-              <LogOut className="h-4 w-4" />
+              <LogOut className="h-4 w-4" strokeWidth={1.65} />
               <span>Đăng xuất</span>
             </button>
           </div>

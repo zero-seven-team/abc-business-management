@@ -23,6 +23,41 @@ public sealed class ContractDocumentApprovalHandler(
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<DocumentProgressHeader?> GetProgressHeaderAsync(
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        return await dbContext.Contracts
+            .AsNoTracking()
+            .Where(x => x.Id == documentId)
+            .Select(x => new DocumentProgressHeader(x.Id, x.ContractCode, x.ContractName, x.Status))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, PendingDocumentMetadata>> GetPendingMetadataAsync(
+        IReadOnlyCollection<Guid> documentIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (documentIds.Count == 0)
+        {
+            return new Dictionary<Guid, PendingDocumentMetadata>();
+        }
+
+        return await dbContext.Contracts
+            .AsNoTracking()
+            .Where(c => documentIds.Contains(c.Id))
+            .Select(c => new
+            {
+                c.Id,
+                CustomerName = c.Customer.CompanyName,
+                c.ContractValue
+            })
+            .ToDictionaryAsync(
+                c => c.Id,
+                c => new PendingDocumentMetadata(c.CustomerName, c.ContractValue),
+                cancellationToken);
+    }
+
     public async Task<DocumentApprovalSnapshot> ValidateForSubmitAsync(
         Guid documentId,
         CancellationToken cancellationToken = default)

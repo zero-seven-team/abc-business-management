@@ -14,6 +14,16 @@ public sealed record DocumentStatusTransition(
     string NewStatus,
     string AuditEntityType);
 
+public sealed record PendingDocumentMetadata(
+    string? CustomerName,
+    decimal? DocumentValue);
+
+public sealed record DocumentProgressHeader(
+    Guid DocumentId,
+    string DocumentCode,
+    string DocumentTitle,
+    string DocumentStatus);
+
 /// <summary>
 /// Điểm mở rộng trừu tượng cho các loại hồ sơ đi qua Dynamic Workflow Engine
 /// (Hợp đồng ở Sprint 03, Bảng giá Sprint 05, Bảng thanh toán Sprint 06, Phụ lục Sprint 08).
@@ -24,6 +34,14 @@ public interface IDocumentApprovalHandler
 
     Task<string?> GetCurrentStatusAsync(
         Guid documentId,
+        CancellationToken cancellationToken = default);
+
+    Task<DocumentProgressHeader?> GetProgressHeaderAsync(
+        Guid documentId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<Guid, PendingDocumentMetadata>> GetPendingMetadataAsync(
+        IReadOnlyCollection<Guid> documentIds,
         CancellationToken cancellationToken = default);
 
     Task<DocumentApprovalSnapshot> ValidateForSubmitAsync(

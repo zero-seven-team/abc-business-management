@@ -2,6 +2,7 @@ using System.Text;
 using AbcBusinessManagement.Application.Common.Exceptions;
 using AbcBusinessManagement.Application.Common.Models;
 using AbcBusinessManagement.Application.DTOs.AuditLogs;
+using AbcBusinessManagement.Application.DTOs.Outbox;
 using AbcBusinessManagement.Application.DTOs.Workflows;
 using AbcBusinessManagement.Application.Interfaces;
 using AbcBusinessManagement.Domain.Common;
@@ -19,6 +20,7 @@ public sealed class WorkflowEngineService(
     IEnumerable<IDocumentApprovalHandler> documentHandlers,
     ICurrentUserService currentUserService,
     IAuditLogService auditLogService,
+    IOutboxService outboxService,
     ILogger<WorkflowEngineService> logger) : IWorkflowEngineService
 {
     private const int MinDecisionCommentLength = 5;
@@ -42,6 +44,13 @@ public sealed class WorkflowEngineService(
             throw new DomainException(
                 "DOCUMENT_TYPE_NOT_FOUND",
                 $"Không tìm thấy loại hồ sơ '{normalizedTypeCode}' hoặc loại hồ sơ đang ngưng sử dụng.");
+        }
+
+        if (!documentType.RequiresApproval)
+        {
+            throw new DomainException(
+                "WORKFLOW_NOT_REQUIRED",
+                $"Loại hồ sơ '{documentType.Name}' không áp dụng quy trình phê duyệt.");
         }
 
         var handler = ResolveHandler(normalizedTypeCode);
@@ -210,6 +219,36 @@ public sealed class WorkflowEngineService(
                 : input.Note.Trim()
         });
 
+        var firstStep = instance.Steps.OrderBy(s => s.StepOrder).First();
+        outboxService.Enqueue(new OutboxEventInput
+        {
+            EventType = OutboxEventTypes.WorkflowSubmitted,
+            AggregateType = OutboxAggregateTypes.WorkflowInstance,
+            AggregateId = instance.Id,
+            IdempotencyKey = $"wf-submit:{instance.Id:N}",
+            Payload = new WorkflowOutboxPayload
+            {
+                WorkflowInstanceId = instance.Id,
+                StepInstanceId = firstStep.Id,
+                DocumentTypeCode = normalizedTypeCode,
+                DocumentId = snapshot.DocumentId,
+                DocumentCode = snapshot.DocumentCode,
+                DocumentTitle = snapshot.DocumentTitle,
+                StepOrder = firstStep.StepOrder,
+                TotalSteps = orderedStepDefs.Count,
+                StepName = firstStep.StepName,
+                SubmittedByUserId = currentUserId,
+                SubmittedByName = currentUserService.ActorDisplay,
+                ActedByUserId = currentUserId,
+                ActedByName = currentUserService.ActorDisplay,
+                NextAssigneeUserId = firstStep.AssigneeUserId,
+                NextAssigneeName = firstStep.AssigneeName,
+                NextStepOrder = firstStep.StepOrder,
+                NextStepName = firstStep.StepName,
+                Comment = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim()
+            }
+        });
+
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
@@ -348,29 +387,29 @@ public sealed class WorkflowEngineService(
             })
             .ToListAsync(cancellationToken);
 
-        var contractIds = rawItems
-            .Where(x => string.Equals(x.DocumentTypeCode, DocumentTypeCodes.Contract, StringComparison.OrdinalIgnoreCase))
-            .Select(x => x.DocumentId)
-            .Distinct()
-            .ToList();
+        var metadataByKey = new Dictionary<(string TypeCode, Guid DocId), PendingDocumentMetadata>();
+        foreach (var group in rawItems.GroupBy(x => x.DocumentTypeCode, StringComparer.OrdinalIgnoreCase))
+        {
+            var groupHandler = documentHandlers.FirstOrDefault(
+                h => string.Equals(h.DocumentTypeCode, group.Key, StringComparison.OrdinalIgnoreCase));
 
-        var contractDetails = contractIds.Count > 0
-            ? await dbContext.Contracts
-                .AsNoTracking()
-                .Where(c => contractIds.Contains(c.Id))
-                .Select(c => new
-                {
-                    c.Id,
-                    CustomerName = c.Customer.CompanyName,
-                    c.ContractValue
-                })
-                .ToDictionaryAsync(c => c.Id, cancellationToken)
-            : [];
+            if (groupHandler is null)
+            {
+                continue;
+            }
+
+            var docIds = group.Select(x => x.DocumentId).Distinct().ToList();
+            var groupMeta = await groupHandler.GetPendingMetadataAsync(docIds, cancellationToken);
+            foreach (var kv in groupMeta)
+            {
+                metadataByKey[(group.Key.ToUpperInvariant(), kv.Key)] = kv.Value;
+            }
+        }
 
         var items = rawItems
             .Select(x =>
             {
-                contractDetails.TryGetValue(x.DocumentId, out var contractInfo);
+                metadataByKey.TryGetValue((x.DocumentTypeCode.ToUpperInvariant(), x.DocumentId), out var docMeta);
                 return new PendingApprovalItemResponse
                 {
                     WorkflowInstanceId = x.WorkflowInstanceId,
@@ -383,8 +422,8 @@ public sealed class WorkflowEngineService(
                     DocumentId = x.DocumentId,
                     DocumentCode = x.DocumentCode,
                     DocumentTitle = x.DocumentTitle,
-                    CustomerName = contractInfo?.CustomerName,
-                    ContractValue = contractInfo?.ContractValue,
+                    CustomerName = docMeta?.CustomerName,
+                    ContractValue = docMeta?.DocumentValue,
                     SubmittedByName = x.SubmittedByName,
                     SubmittedAt = x.SubmittedAt,
                     InstanceVersion = x.InstanceVersion,
@@ -524,11 +563,16 @@ public sealed class WorkflowEngineService(
                 $"Không tìm thấy bước phê duyệt '{stepInstanceId}' thuộc phiên '{instanceId}'.");
         }
 
-        // Kiểm tra Optimistic Concurrency trước khi đánh giá trạng thái bước cho đúng người được giao
-        if (step.AssigneeUserId == currentUserId &&
-            request.ExpectedVersion.HasValue &&
-            request.ExpectedVersion.Value != instance.Version &&
-            request.ExpectedVersion.Value != step.Version)
+        // Quy tắc APR-01: Kiểm tra đúng AssigneeUserId trước để không lộ trạng thái bước cho người không có quyền
+        if (step.AssigneeUserId != currentUserId)
+        {
+            throw new DomainException(
+                "APPROVAL_NOT_ASSIGNEE",
+                $"Bạn không phải là người được phân công xử lý bước '{step.StepName}' (đang giao cho {step.AssigneeName}).");
+        }
+
+        // Kiểm tra Optimistic Concurrency theo version của WorkflowInstance (an toàn cho cả quy trình >= 3 bước)
+        if (request.ExpectedVersion.HasValue && request.ExpectedVersion.Value != instance.Version)
         {
             throw new DomainException(
                 "CONCURRENCY_CONFLICT",
@@ -543,14 +587,6 @@ public sealed class WorkflowEngineService(
             throw new DomainException(
                 "APPROVAL_STEP_NOT_ACTIONABLE",
                 "Bước phê duyệt này chưa đến lượt xử lý hoặc phiên quy trình đã kết thúc.");
-        }
-
-        // Quy tắc APR-01: Chỉ đúng AssigneeUserId của bước mới được phép duyệt (không role-override)
-        if (step.AssigneeUserId != currentUserId)
-        {
-            throw new DomainException(
-                "APPROVAL_NOT_ASSIGNEE",
-                $"Bạn không phải là người được phân công xử lý bước '{step.StepName}' (đang giao cho {step.AssigneeName}).");
         }
 
         // Quy tắc APR-03: Bắt buộc nhập lý do tối thiểu 5 ký tự khi Từ chối hoặc Yêu cầu chỉnh sửa
@@ -576,6 +612,9 @@ public sealed class WorkflowEngineService(
         DocumentStatusTransition transition;
         string auditAction;
         string auditNote;
+        string outboxEventType;
+        string outboxIdempotencyKey;
+        WorkflowStepInstance? nextStepForOutbox = null;
 
         if (decision == WorkflowDecisions.Approve)
         {
@@ -584,6 +623,7 @@ public sealed class WorkflowEngineService(
 
             if (nextStep is not null)
             {
+                nextStepForOutbox = nextStep;
                 nextStep.Status = WorkflowStepStatuses.InProgress;
                 nextStep.Version += 1;
                 instance.CurrentStepOrder = nextStep.StepOrder;
@@ -600,6 +640,8 @@ public sealed class WorkflowEngineService(
                 auditNote = string.IsNullOrWhiteSpace(trimmedComment)
                     ? $"Phê duyệt bước {step.StepOrder} ({step.StepName}), chuyển tiếp sang bước {nextStep.StepOrder} ({nextStep.StepName})."
                     : trimmedComment;
+                outboxEventType = OutboxEventTypes.WorkflowStepApproved;
+                outboxIdempotencyKey = $"wf-step-approve:{step.Id:N}";
             }
             else
             {
@@ -616,6 +658,8 @@ public sealed class WorkflowEngineService(
                 auditNote = string.IsNullOrWhiteSpace(trimmedComment)
                     ? $"Phê duyệt hoàn tất bước cuối ({step.StepOrder}/{orderedSteps.Count}: {step.StepName})."
                     : trimmedComment;
+                outboxEventType = OutboxEventTypes.WorkflowApproved;
+                outboxIdempotencyKey = $"wf-approve:{instance.Id:N}";
             }
         }
         else if (decision == WorkflowDecisions.Reject)
@@ -635,6 +679,8 @@ public sealed class WorkflowEngineService(
 
             auditAction = AuditActionConstants.Actions.Reject;
             auditNote = trimmedComment!;
+            outboxEventType = OutboxEventTypes.WorkflowRejected;
+            outboxIdempotencyKey = $"wf-reject:{step.Id:N}";
         }
         else
         {
@@ -653,6 +699,8 @@ public sealed class WorkflowEngineService(
 
             auditAction = AuditActionConstants.Actions.RequestRevision;
             auditNote = trimmedComment!;
+            outboxEventType = OutboxEventTypes.WorkflowRevisionRequested;
+            outboxIdempotencyKey = $"wf-revise:{step.Id:N}";
         }
 
         auditLogService.AddEntry(new AuditLogEntryInput
@@ -679,6 +727,35 @@ public sealed class WorkflowEngineService(
                 currentStepOrder = instance.CurrentStepOrder
             },
             Note = auditNote
+        });
+
+        outboxService.Enqueue(new OutboxEventInput
+        {
+            EventType = outboxEventType,
+            AggregateType = OutboxAggregateTypes.WorkflowInstance,
+            AggregateId = instance.Id,
+            IdempotencyKey = outboxIdempotencyKey,
+            Payload = new WorkflowOutboxPayload
+            {
+                WorkflowInstanceId = instance.Id,
+                StepInstanceId = step.Id,
+                DocumentTypeCode = instance.DocumentTypeCode,
+                DocumentId = instance.DocumentId,
+                DocumentCode = instance.DocumentCode,
+                DocumentTitle = instance.DocumentTitle,
+                StepOrder = step.StepOrder,
+                TotalSteps = orderedSteps.Count,
+                StepName = step.StepName,
+                SubmittedByUserId = instance.SubmittedByUserId,
+                SubmittedByName = instance.SubmittedByName,
+                ActedByUserId = currentUserId,
+                ActedByName = actorDisplay,
+                NextAssigneeUserId = nextStepForOutbox?.AssigneeUserId,
+                NextAssigneeName = nextStepForOutbox?.AssigneeName,
+                NextStepOrder = nextStepForOutbox?.StepOrder,
+                NextStepName = nextStepForOutbox?.StepName,
+                Comment = trimmedComment
+            }
         });
 
         try

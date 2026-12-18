@@ -65,7 +65,7 @@ public static class CreateContractValidator
 
         if (!string.Equals(currency, AuditConstants.DefaultCurrency, StringComparison.Ordinal))
         {
-            errors["currency"] = ["Đơn vị tiền tệ ở Sprint 01 chỉ hỗ trợ VND."];
+            errors["currency"] = ["Đơn vị tiền tệ hiện chỉ hỗ trợ VND."];
         }
 
         if (trimmedPaymentTerms.Length is < 10 or > 4000)

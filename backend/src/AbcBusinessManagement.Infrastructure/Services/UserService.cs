@@ -189,6 +189,33 @@ public sealed class UserService(
             throw new DomainException("USER_NOT_FOUND", $"Không tìm thấy người dùng với mã định danh '{id}'.");
         }
 
+        // Chặn Quản trị viên tự hạ vai trò của chính mình hoặc hạ vai trò Admin hoạt động cuối cùng
+        if (string.Equals(user.Role, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(role, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase))
+        {
+            if (currentUserService.UserId.HasValue && currentUserService.UserId.Value == user.Id)
+            {
+                throw new DomainException(
+                    "ADMIN_ROLE_CHANGE_FORBIDDEN",
+                    "Quản trị viên không thể tự hạ vai trò Quản trị hệ thống của chính mình.");
+            }
+
+            var otherActiveAdmins = await dbContext.Users
+                .AsNoTracking()
+                .CountAsync(
+                    x => x.Id != user.Id &&
+                         x.Role == RoleConstants.Admin &&
+                         x.Status == User.ActiveStatus,
+                    cancellationToken);
+
+            if (otherActiveAdmins == 0)
+            {
+                throw new DomainException(
+                    "ADMIN_ROLE_CHANGE_FORBIDDEN",
+                    "Không thể hạ vai trò của Quản trị viên đang hoạt động cuối cùng trong hệ thống.");
+            }
+        }
+
         var emailInUse = await dbContext.Users
             .AsNoTracking()
             .AnyAsync(x => x.Id != id && x.Email.ToLower() == email, cancellationToken);

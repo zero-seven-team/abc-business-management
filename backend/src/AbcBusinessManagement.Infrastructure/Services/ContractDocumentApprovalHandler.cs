@@ -88,7 +88,7 @@ public sealed class ContractDocumentApprovalHandler(
         {
             throw new DomainException(
                 "CONTRACT_SUBMIT_FORBIDDEN",
-                $"Không thể gửi duyệt hợp đồng '{contract.ContractCode}' đang ở trạng thái '{contract.Status}'. Chỉ được phép gửi duyệt hợp đồng ở trạng thái Bản nháp (Draft) hoặc Yêu cầu chỉnh sửa (RevisionRequested).");
+                $"Không thể gửi duyệt hợp đồng '{contract.ContractCode}' ở trạng thái hiện tại. Chỉ được phép gửi duyệt hợp đồng ở trạng thái Bản nháp hoặc Yêu cầu chỉnh sửa.");
         }
 
         if (contract.Customer is null ||

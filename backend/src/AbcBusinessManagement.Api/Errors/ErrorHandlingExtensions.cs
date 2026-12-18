@@ -20,7 +20,7 @@ public static class ErrorHandlingExtensions
                 {
                     Status = StatusCodes.Status400BadRequest,
                     Title = "Dữ liệu đầu vào không hợp lệ.",
-                    Detail = "Vui lòng kiểm tra lại các trường thông tin hợp đồng."
+                    Detail = "Vui lòng kiểm tra lại các trường thông tin đã nhập."
                 };
                 ProblemResponse.Customize(context.HttpContext, problem);
                 return new BadRequestObjectResult(problem) { ContentTypes = { "application/problem+json" } };

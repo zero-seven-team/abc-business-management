@@ -8,6 +8,7 @@ using AbcBusinessManagement.Domain.Entities;
 using AbcBusinessManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace AbcBusinessManagement.Infrastructure.Services;
 
@@ -129,6 +130,13 @@ public sealed class WorkflowDefinitionService(
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM document_types WHERE id = {documentType.Id} FOR UPDATE",
+                cancellationToken);
+        }
+
         var maxVersion = await dbContext.WorkflowDefinitions
             .Where(x => x.DocumentTypeId == documentType.Id)
             .Select(x => (int?)x.Version)
@@ -195,10 +203,24 @@ public sealed class WorkflowDefinitionService(
             Note = $"Khởi tạo quy trình '{definition.Name}' (v{definition.Version}, {definition.Steps.Count} bước) cho loại hồ sơ {documentType.Code}."
         });
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-        if (transaction is not null)
+        try
         {
-            await transaction.CommitAsync(cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
+            throw new DomainException(
+                "CONCURRENCY_CONFLICT",
+                "Quy trình phê duyệt đang được cập nhật đồng thời. Vui lòng tải lại và thử lại.");
         }
 
         logger.LogInformation(
@@ -232,6 +254,17 @@ public sealed class WorkflowDefinitionService(
                 $"Không tìm thấy định nghĩa quy trình với mã định danh '{id}'.");
         }
 
+        var hasExistingInstances = await dbContext.WorkflowInstances
+            .AsNoTracking()
+            .AnyAsync(x => x.WorkflowDefinitionId == definition.Id, cancellationToken);
+
+        if (definition.IsActive || hasExistingInstances)
+        {
+            throw new DomainException(
+                "WORKFLOW_DEFINITION_IMMUTABLE",
+                "Không thể chỉnh sửa trực tiếp phiên bản quy trình đang áp dụng hoặc đã phát sinh hồ sơ trình duyệt. Vui lòng tạo phiên bản quy trình mới.");
+        }
+
         var normalizedSteps = await ValidateAndNormalizeStepsAsync(request.Steps, cancellationToken);
         var documentTypeCode = definition.DocumentType?.Code ?? string.Empty;
         var oldSnapshot = CreateSnapshot(definition, documentTypeCode);
@@ -240,6 +273,13 @@ public sealed class WorkflowDefinitionService(
         await using var transaction = dbContext.Database.IsRelational()
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
+
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM document_types WHERE id = {definition.DocumentTypeId} FOR UPDATE",
+                cancellationToken);
+        }
 
         if (definition.Steps.Count > 0)
         {
@@ -294,10 +334,24 @@ public sealed class WorkflowDefinitionService(
             Note = $"Cập nhật quy trình '{definition.Name}' (v{definition.Version}, {normalizedSteps.Count} bước) cho loại hồ sơ {documentTypeCode}."
         });
 
-        await dbContext.SaveChangesAsync(cancellationToken);
-        if (transaction is not null)
+        try
         {
-            await transaction.CommitAsync(cancellationToken);
+            await dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
+            throw new DomainException(
+                "CONCURRENCY_CONFLICT",
+                "Quy trình phê duyệt đang được cập nhật đồng thời. Vui lòng tải lại và thử lại.");
         }
 
         logger.LogInformation(
@@ -342,6 +396,13 @@ public sealed class WorkflowDefinitionService(
                 ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
                 : null;
 
+            if (dbContext.Database.IsNpgsql())
+            {
+                await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT id FROM document_types WHERE id = {definition.DocumentTypeId} FOR UPDATE",
+                    cancellationToken);
+            }
+
             var currentActives = await dbContext.WorkflowDefinitions
                 .Where(x => x.DocumentTypeId == definition.DocumentTypeId && x.IsActive && x.Id != definition.Id)
                 .ToListAsync(cancellationToken);
@@ -379,10 +440,24 @@ public sealed class WorkflowDefinitionService(
                 Note = $"Kích hoạt quy trình '{definition.Name}' (v{definition.Version}) làm quy trình áp dụng cho {documentTypeCode}."
             });
 
-            await dbContext.SaveChangesAsync(cancellationToken);
-            if (transaction is not null)
+            try
             {
-                await transaction.CommitAsync(cancellationToken);
+                await dbContext.SaveChangesAsync(cancellationToken);
+                if (transaction is not null)
+                {
+                    await transaction.CommitAsync(cancellationToken);
+                }
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                if (transaction is not null)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                }
+
+                throw new DomainException(
+                    "CONCURRENCY_CONFLICT",
+                    "Trạng thái kích hoạt quy trình vừa bị thay đổi đồng thời. Vui lòng thử lại.");
             }
 
             logger.LogInformation(

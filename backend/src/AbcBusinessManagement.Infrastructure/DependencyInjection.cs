@@ -27,9 +27,15 @@ public static class DependencyInjection
         services.Configure<BackgroundWorkersOptions>(configuration.GetSection(BackgroundWorkersOptions.SectionName));
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
         services.AddHttpContextAccessor();
+        services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IPasswordHashService, PasswordHashService>();
+
+        services.AddScoped<IDocumentCodeGenerator, DocumentCodeGenerator>();
+        services.AddScoped<IOutboxService, OutboxService>();
+        services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+        services.AddHostedService<OutboxWorkerBackgroundService>();
 
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAuthService, AuthService>();

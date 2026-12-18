@@ -127,7 +127,7 @@ public sealed class ContractService(
         {
             throw new DomainException(
                 "CUSTOMER_INACTIVE",
-                $"Khách hàng '{customer.CustomerCode}' hiện đang ở trạng thái ngưng hoạt động (Inactive), không thể tạo hợp đồng mới.");
+                $"Khách hàng '{customer.CustomerCode}' hiện đang ngưng hoạt động, không thể tạo hợp đồng mới.");
         }
 
         var actor = currentUserService.ActorDisplay;
@@ -245,11 +245,18 @@ public sealed class ContractService(
                 $"Không tìm thấy hợp đồng với mã định danh '{id}'.");
         }
 
+        if (string.Equals(contract.Status, ContractStatusConstants.Rejected, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new DomainException(
+                "CONTRACT_REJECTED_IMMUTABLE",
+                $"Hợp đồng '{contract.ContractCode}' đã bị từ chối nên không thể chỉnh sửa trực tiếp. Vui lòng nhân bản để tạo hợp đồng nháp mới.");
+        }
+
         if (!ContractStatusConstants.IsEditable(contract.Status))
         {
             throw new DomainException(
                 "CONTRACT_EDIT_FORBIDDEN",
-                $"Không thể chỉnh sửa hợp đồng đang ở trạng thái '{contract.Status}'. Chỉ được phép chỉnh sửa hợp đồng ở trạng thái Bản nháp (Draft) hoặc Yêu cầu chỉnh sửa (RevisionRequested).");
+                "Không thể chỉnh sửa hợp đồng ở trạng thái hiện tại. Chỉ được phép chỉnh sửa hợp đồng ở trạng thái Bản nháp hoặc Yêu cầu chỉnh sửa.");
         }
 
         CreateContractValidator.Validate(request, out var trimmedName, out var trimmedPaymentTerms, out var trimmedServiceTerms);
@@ -269,7 +276,7 @@ public sealed class ContractService(
         {
             throw new DomainException(
                 "CUSTOMER_INACTIVE",
-                $"Khách hàng '{customer.CustomerCode}' hiện đang ở trạng thái ngưng hoạt động (Inactive), không thể gán cho hợp đồng.");
+                $"Khách hàng '{customer.CustomerCode}' hiện đang ngưng hoạt động, không thể gán cho hợp đồng.");
         }
 
         var oldSnapshot = CreateSnapshot(contract, contract.Customer);
@@ -365,7 +372,7 @@ public sealed class ContractService(
         {
             throw new DomainException(
                 "CONTRACT_CLONE_FORBIDDEN",
-                $"Chỉ được phép nhân bản hợp đồng ở trạng thái Đã từ chối (Rejected). Hợp đồng '{source.ContractCode}' hiện đang ở trạng thái '{source.Status}'.");
+                $"Chỉ được phép nhân bản hợp đồng đã bị từ chối. Hợp đồng '{source.ContractCode}' hiện không ở trạng thái cho phép nhân bản.");
         }
 
         if (source.Customer is null ||
@@ -373,7 +380,7 @@ public sealed class ContractService(
         {
             throw new DomainException(
                 "CUSTOMER_INACTIVE",
-                $"Khách hàng '{source.Customer?.CustomerCode}' hiện đang ngưng hoạt động (Inactive), không thể nhân bản hợp đồng mới.");
+                $"Khách hàng '{source.Customer?.CustomerCode}' hiện đang ngưng hoạt động, không thể nhân bản hợp đồng mới.");
         }
 
         var actor = currentUserService.ActorDisplay;

@@ -35,7 +35,11 @@ public static class DependencyInjection
         services.AddScoped<IDocumentCodeGenerator, DocumentCodeGenerator>();
         services.AddScoped<IOutboxService, OutboxService>();
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
+        services.AddScoped<INotificationDeliveryChannel, InAppNotificationDeliveryChannel>();
+        services.AddScoped<IOutboxEventHandler, NotificationOutboxEventHandler>();
+        services.AddScoped<IContractLifecycleService, ContractLifecycleService>();
         services.AddHostedService<OutboxWorkerBackgroundService>();
+        services.AddHostedService<ContractLifecycleBackgroundService>();
 
         services.AddScoped<IAuditLogService, AuditLogService>();
         services.AddScoped<IAuthService, AuthService>();

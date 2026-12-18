@@ -2,6 +2,7 @@ using System.Text.Json;
 using AbcBusinessManagement.Application.Common.Models;
 using AbcBusinessManagement.Application.DTOs.AuditLogs;
 using AbcBusinessManagement.Application.Interfaces;
+using AbcBusinessManagement.Domain.Constants;
 using AbcBusinessManagement.Domain.Entities;
 using AbcBusinessManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -10,9 +11,23 @@ namespace AbcBusinessManagement.Infrastructure.Services;
 
 public sealed class AuditLogService(
     ApplicationDbContext dbContext,
-    ICurrentUserService currentUserService) : IAuditLogService
+    ICurrentUserService currentUserService,
+    IDateTimeProvider dateTimeProvider) : IAuditLogService
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private static readonly Dictionary<string, string> CanonicalEntityTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [AuditActionConstants.EntityTypes.Contract] = AuditActionConstants.EntityTypes.Contract,
+        [AuditActionConstants.EntityTypes.Customer] = AuditActionConstants.EntityTypes.Customer,
+        [AuditActionConstants.EntityTypes.User] = AuditActionConstants.EntityTypes.User,
+        [AuditActionConstants.EntityTypes.Auth] = AuditActionConstants.EntityTypes.Auth,
+        [AuditActionConstants.EntityTypes.DocumentType] = AuditActionConstants.EntityTypes.DocumentType,
+        [AuditActionConstants.EntityTypes.WorkflowDefinition] = AuditActionConstants.EntityTypes.WorkflowDefinition,
+        [AuditActionConstants.EntityTypes.WorkflowInstance] = AuditActionConstants.EntityTypes.WorkflowInstance,
+        [AuditActionConstants.EntityTypes.OutboxEvent] = AuditActionConstants.EntityTypes.OutboxEvent,
+        [AuditActionConstants.EntityTypes.Notification] = AuditActionConstants.EntityTypes.Notification
+    };
 
     public void AddEntry(AuditLogEntryInput entry)
     {
@@ -43,8 +58,16 @@ public sealed class AuditLogService(
 
         if (!string.IsNullOrWhiteSpace(query.EntityType))
         {
-            var entityType = query.EntityType.Trim();
-            logs = logs.Where(x => EF.Functions.ILike(x.EntityType, entityType));
+            var trimmed = query.EntityType.Trim();
+            if (CanonicalEntityTypes.TryGetValue(trimmed, out var canonicalEntityType))
+            {
+                logs = logs.Where(x => x.EntityType == canonicalEntityType);
+            }
+            else
+            {
+                var upper = trimmed.ToUpperInvariant();
+                logs = logs.Where(x => x.EntityType.ToUpper() == upper);
+            }
         }
 
         if (query.EntityId.HasValue)
@@ -54,8 +77,8 @@ public sealed class AuditLogService(
 
         if (!string.IsNullOrWhiteSpace(query.Action))
         {
-            var action = query.Action.Trim();
-            logs = logs.Where(x => EF.Functions.ILike(x.Action, action));
+            var normalizedAction = query.Action.Trim().ToUpperInvariant();
+            logs = logs.Where(x => x.Action == normalizedAction);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Actor))
@@ -75,13 +98,29 @@ public sealed class AuditLogService(
 
         if (query.FromDate.HasValue)
         {
-            var fromUtc = DateTime.SpecifyKind(query.FromDate.Value, DateTimeKind.Utc);
+            var rawFrom = query.FromDate.Value;
+            var fromUtc = rawFrom.Kind switch
+            {
+                DateTimeKind.Utc => rawFrom,
+                DateTimeKind.Local => rawFrom.ToUniversalTime(),
+                _ => rawFrom.TimeOfDay == TimeSpan.Zero
+                    ? dateTimeProvider.StartOfVietnamDayUtc(DateOnly.FromDateTime(rawFrom))
+                    : DateTime.SpecifyKind(rawFrom, DateTimeKind.Utc)
+            };
             logs = logs.Where(x => x.OccurredAt >= fromUtc);
         }
 
         if (query.ToDate.HasValue)
         {
-            var toUtc = DateTime.SpecifyKind(query.ToDate.Value, DateTimeKind.Utc);
+            var rawTo = query.ToDate.Value;
+            var toUtc = rawTo.Kind switch
+            {
+                DateTimeKind.Utc => rawTo,
+                DateTimeKind.Local => rawTo.ToUniversalTime(),
+                _ => rawTo.TimeOfDay == TimeSpan.Zero
+                    ? dateTimeProvider.EndOfVietnamDayUtc(DateOnly.FromDateTime(rawTo))
+                    : DateTime.SpecifyKind(rawTo, DateTimeKind.Utc)
+            };
             logs = logs.Where(x => x.OccurredAt <= toUtc);
         }
 

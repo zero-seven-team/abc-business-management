@@ -134,7 +134,10 @@ public sealed class ContractsSprint02ApiTests(ApiDatabaseFixture fixture)
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, resp.StatusCode);
         var problem = await resp.Content.ReadFromJsonAsync<ProblemDto>(TestData.Json);
-        Assert.Equal("CONTRACT_EDIT_FORBIDDEN", problem!.ErrorCode);
+        var expectedCode = lockedStatus == ContractStatusConstants.Rejected
+            ? "CONTRACT_REJECTED_IMMUTABLE"
+            : "CONTRACT_EDIT_FORBIDDEN";
+        Assert.Equal(expectedCode, problem!.ErrorCode);
     }
 
     [Fact]

@@ -13,6 +13,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Production");
+        builder.UseSetting("Jwt:SigningKey", "AbcBusinessManagement-ApiTests-SigningKey-Min32Chars-2026!");
+        builder.UseSetting("BackgroundWorkers:EnableOutboxWorker", "false");
+        builder.UseSetting("BackgroundWorkers:EnableContractLifecycleWorker", "false");
         builder.ConfigureServices(services =>
         {
             services.AddControllers().AddApplicationPart(typeof(ErrorTestController).Assembly);

@@ -77,7 +77,7 @@ public static class JwtAuthenticationExtensions
                         var userState = await dbContext.Users
                             .AsNoTracking()
                             .Where(x => x.Id == userId)
-                            .Select(x => new { x.Status })
+                            .Select(x => new { x.Status, x.Role, x.CreatedAt, x.UpdatedAt })
                             .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
 
                         if (userState is null)
@@ -90,6 +90,24 @@ public static class JwtAuthenticationExtensions
                         {
                             context.HttpContext.Items[AuthFailureCodeItemKey] = "ACCOUNT_LOCKED";
                             context.Fail("ACCOUNT_LOCKED");
+                            return;
+                        }
+
+                        var tokenRole = context.Principal?.FindFirstValue(ClaimTypes.Role);
+                        if (!string.Equals(userState.Role, tokenRole, StringComparison.OrdinalIgnoreCase))
+                        {
+                            context.HttpContext.Items[AuthFailureCodeItemKey] = "TOKEN_REVOKED";
+                            context.Fail("TOKEN_REVOKED");
+                            return;
+                        }
+
+                        var tokenAuthStamp = context.Principal?.FindFirstValue("auth_stamp");
+                        var currentAuthStamp = JwtTokenService.ComputeAuthStamp(userState.CreatedAt, userState.UpdatedAt);
+                        if (!string.IsNullOrWhiteSpace(tokenAuthStamp) &&
+                            !string.Equals(tokenAuthStamp, currentAuthStamp, StringComparison.Ordinal))
+                        {
+                            context.HttpContext.Items[AuthFailureCodeItemKey] = "TOKEN_REVOKED";
+                            context.Fail("TOKEN_REVOKED");
                         }
                     },
                     OnChallenge = async context =>
@@ -116,6 +134,13 @@ public static class JwtAuthenticationExtensions
                                 Title = "Phiên đăng nhập đã hết hạn.",
                                 Detail = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
                                 Extensions = { ["errorCode"] = "TOKEN_EXPIRED" }
+                            },
+                            "TOKEN_REVOKED" => new ProblemDetails
+                            {
+                                Status = StatusCodes.Status401Unauthorized,
+                                Title = "Phiên đăng nhập không còn hiệu lực.",
+                                Detail = "Thông tin tài khoản hoặc phân quyền đã thay đổi. Vui lòng đăng nhập lại.",
+                                Extensions = { ["errorCode"] = "TOKEN_REVOKED" }
                             },
                             _ => new ProblemDetails
                             {

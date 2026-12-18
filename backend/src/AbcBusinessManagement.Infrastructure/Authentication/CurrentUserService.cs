@@ -41,12 +41,13 @@ public sealed class CurrentUserService(IHttpContextAccessor httpContextAccessor)
                 !string.IsNullOrWhiteSpace(EmployeeCode) &&
                 !string.IsNullOrWhiteSpace(FullName))
             {
-                return $"{EmployeeCode} | {FullName}";
+                var display = $"{EmployeeCode} | {FullName}";
+                return display.Length <= 200 ? display : display[..200];
             }
 
             if (IsAuthenticated && !string.IsNullOrWhiteSpace(Username))
             {
-                return Username;
+                return Username.Length <= 200 ? Username : Username[..200];
             }
 
             return AuditConstants.DefaultActor;

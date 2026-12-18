@@ -11,12 +11,15 @@ public static class AuditActionConstants
         public const string DocumentType = "DocumentType";
         public const string WorkflowDefinition = "WorkflowDefinition";
         public const string WorkflowInstance = "WorkflowInstance";
+        public const string OutboxEvent = "OutboxEvent";
+        public const string Notification = "Notification";
     }
 
     public static class Actions
     {
         public const string Create = "CREATE";
         public const string Update = "UPDATE";
+        public const string Delete = "DELETE";
         public const string Activate = "ACTIVATE";
         public const string UploadAttachment = "UPLOAD_ATTACHMENT";
         public const string DeleteAttachment = "DELETE_ATTACHMENT";
@@ -28,5 +31,14 @@ public static class AuditActionConstants
         public const string Approve = "APPROVE";
         public const string Reject = "REJECT";
         public const string RequestRevision = "REQUEST_REVISION";
+        public const string AutoActivate = "AUTO_ACTIVATE";
+        public const string AutoExpire = "AUTO_EXPIRE";
+        public const string RetryOutbox = "RETRY_OUTBOX";
+    }
+
+    public static class SystemActors
+    {
+        public const string BackgroundJobName = "SYSTEM | Tác vụ tự động";
+        public const string BackgroundJobRole = "System";
     }
 }

@@ -23,6 +23,8 @@ public sealed class JwtTokenService(IOptions<JwtOptions> optionsAccessor) : ITok
         var lifetimeMinutes = options.AccessTokenMinutes > 0 ? options.AccessTokenMinutes : 60;
         var expiresAt = now.AddMinutes(lifetimeMinutes);
 
+        var authStamp = ComputeAuthStamp(user.CreatedAt, user.UpdatedAt);
+
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString("D")),
@@ -34,6 +36,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> optionsAccessor) : ITok
             new("employee_code", user.EmployeeCode),
             new("full_name", user.FullName),
             new("department", user.Department),
+            new("auth_stamp", authStamp),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
         };
 
@@ -50,5 +53,11 @@ public sealed class JwtTokenService(IOptions<JwtOptions> optionsAccessor) : ITok
 
         var accessToken = new JwtSecurityTokenHandler().WriteToken(token);
         return new TokenResult(accessToken, expiresAt);
+    }
+
+    public static string ComputeAuthStamp(DateTime createdAt, DateTime? updatedAt)
+    {
+        var referenceUtc = (updatedAt ?? createdAt).ToUniversalTime();
+        return (referenceUtc.Ticks / 10).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 }

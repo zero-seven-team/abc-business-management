@@ -62,6 +62,13 @@ public sealed class ContractDocumentApprovalHandler(
         Guid documentId,
         CancellationToken cancellationToken = default)
     {
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM contracts WHERE id = {documentId} FOR UPDATE",
+                cancellationToken);
+        }
+
         var contract = await dbContext.Contracts
             .AsNoTracking()
             .Include(x => x.Customer)

@@ -22,6 +22,26 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
         return part;
     }
 
+    private static byte[] CreatePdfBytes(int length)
+    {
+        var bytes = new byte[length];
+        var header = Encoding.ASCII.GetBytes("%PDF-1.4");
+        Array.Copy(header, bytes, Math.Min(header.Length, length));
+        return bytes;
+    }
+
+    private static byte[] CreateZipOfficeBytes(string label)
+    {
+        var body = Encoding.UTF8.GetBytes(label);
+        var bytes = new byte[4 + body.Length];
+        bytes[0] = 0x50;
+        bytes[1] = 0x4B;
+        bytes[2] = 0x03;
+        bytes[3] = 0x04;
+        Array.Copy(body, 0, bytes, 4, body.Length);
+        return bytes;
+    }
+
     private async Task AssertDraftUnchangedAsync(ContractDto contract)
     {
         var loaded = await client.GetFromJsonAsync<ContractDto>($"/api/contracts/{contract.Id}", TestData.Json);
@@ -34,8 +54,6 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
         Assert.Equal(contract.ContractCode, saved.ContractCode);
         Assert.Equal("Draft", saved.Status);
         Assert.False(await db.ContractAttachments.AnyAsync(x => x.ContractId == contract.Id));
-        var folder = Path.Combine(AppContext.BaseDirectory, "uploads", "contracts", contract.Id.ToString("D"));
-        Assert.True(!Directory.Exists(folder) || !Directory.EnumerateFiles(folder).Any());
     }
 
     [Theory]
@@ -45,7 +63,7 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
     {
         var contract = await TestData.CreateContractAsync(client);
         using var form = new MultipartFormDataContent();
-        form.Add(CreateFilePart(new byte[length], "boundary.pdf", "application/pdf"), "files", "boundary.pdf");
+        form.Add(CreateFilePart(CreatePdfBytes(length), "boundary.pdf", "application/pdf"), "files", "boundary.pdf");
         using var response = await client.PostAsync($"/api/contracts/{contract.Id}/attachments", form);
         Assert.Equal(expected, response.StatusCode);
         if (expected == HttpStatusCode.BadRequest)
@@ -59,8 +77,11 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
             await using var db = fixture.CreateDbContext();
             var saved = await db.ContractAttachments.SingleAsync(x => x.ContractId == contract.Id);
             Assert.Equal(length, saved.FileSize);
-            var path = Path.Combine(AppContext.BaseDirectory, saved.FilePath);
-            Assert.Equal(length, new FileInfo(path).Length);
+
+            using var download = await client.GetAsync($"/api/contracts/{contract.Id}/attachments/{saved.Id}/download");
+            Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+            var downloaded = await download.Content.ReadAsByteArrayAsync();
+            Assert.Equal(length, downloaded.Length);
         }
     }
 
@@ -69,7 +90,7 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
     {
         var contract = await TestData.CreateContractAsync(client);
         using var form = new MultipartFormDataContent();
-        form.Add(CreateFilePart([1], "valid.pdf", "application/pdf"), "files", "valid.pdf");
+        form.Add(CreateFilePart(Encoding.UTF8.GetBytes("%PDF-1.4 valid"), "valid.pdf", "application/pdf"), "files", "valid.pdf");
         form.Add(CreateFilePart([1], "invalid.png", "image/png"), "files", "invalid.png");
         using var response = await client.PostAsync($"/api/contracts/{contract.Id}/attachments", form);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -102,7 +123,10 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
         Assert.Single(loaded.Attachments);
         var saved = await db.ContractAttachments.SingleAsync(x => x.ContractId == contract.Id);
         Assert.Equal("retry.pdf", saved.FileName);
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, saved.FilePath)));
+
+        using var download = await client.GetAsync($"/api/contracts/{contract.Id}/attachments/{saved.Id}/download");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal(bytes, await download.Content.ReadAsByteArrayAsync());
     }
 
     [Fact]
@@ -143,8 +167,8 @@ public class AttachmentsApiTests(ApiDatabaseFixture fixture)
         var contract = await TestData.CreateContractAsync(client, "Hợp đồng kiểm tra tải nhiều file");
 
         var pdfContent = Encoding.UTF8.GetBytes("%PDF-1.4 sample content");
-        var docxContent = Encoding.UTF8.GetBytes("PK fake docx content");
-        var xlsxContent = Encoding.UTF8.GetBytes("PK fake xlsx content");
+        var docxContent = CreateZipOfficeBytes("fake docx content");
+        var xlsxContent = CreateZipOfficeBytes("fake xlsx content");
 
         using var form = new MultipartFormDataContent();
         form.Add(CreateFilePart(pdfContent, "phu_luc.pdf", "application/pdf"), "files", "phu_luc.pdf");

@@ -18,4 +18,8 @@ public sealed class ContractSummaryResponse
     public DateTime CreatedAt { get; init; }
     public string? UpdatedBy { get; init; }
     public DateTime? UpdatedAt { get; init; }
+    public int? CurrentStepOrder { get; init; }
+    public int? TotalSteps { get; init; }
+    public string? CurrentStepName { get; init; }
+    public string? CurrentAssigneeName { get; init; }
 }

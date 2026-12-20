@@ -32,4 +32,8 @@ public interface IContractService
     Task<ContractDetailResponse> CloneAsync(
         Guid id,
         CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken = default);
 }

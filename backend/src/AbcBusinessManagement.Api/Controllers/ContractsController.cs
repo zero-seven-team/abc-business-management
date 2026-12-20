@@ -88,6 +88,20 @@ public sealed class ContractsController(
         return Ok(updated);
     }
 
+    [HttpDelete("{id:guid}")]
+    [Authorize(Roles = RoleConstants.SalesOrAdmin)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Delete(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        await contractService.DeleteAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/attachments")]
     [Authorize(Roles = RoleConstants.SalesOrAdmin)]
     [Consumes("multipart/form-data")]

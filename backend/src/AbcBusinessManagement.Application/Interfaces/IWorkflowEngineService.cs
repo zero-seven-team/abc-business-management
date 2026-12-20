@@ -22,6 +22,11 @@ public interface IWorkflowEngineService
         Guid documentId,
         CancellationToken cancellationToken = default);
 
+    Task<DocumentApprovalProgressResponse> GetDocumentProgressAsync(
+        string documentTypeCode,
+        Guid documentId,
+        CancellationToken cancellationToken = default);
+
     Task<ApprovalActionResultResponse> ApproveStepAsync(
         Guid instanceId,
         Guid stepInstanceId,

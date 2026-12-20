@@ -478,6 +478,126 @@ public sealed class WorkflowEngineService(
         return instances.Select(x => MapInstance(x, currentUserId)).ToList();
     }
 
+    public async Task<DocumentApprovalProgressResponse> GetDocumentProgressAsync(
+        string documentTypeCode,
+        Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedTypeCode = NormalizeDocumentTypeCode(documentTypeCode);
+
+        var documentTypeExists = await dbContext.DocumentTypes
+            .AsNoTracking()
+            .AnyAsync(x => x.Code == normalizedTypeCode, cancellationToken);
+
+        if (!documentTypeExists)
+        {
+            throw new DomainException(
+                "DOCUMENT_TYPE_NOT_FOUND",
+                $"Không tìm thấy loại hồ sơ '{normalizedTypeCode}'.");
+        }
+
+        var handler = ResolveHandler(normalizedTypeCode);
+        var header = await handler.GetProgressHeaderAsync(documentId, cancellationToken);
+        if (header is null)
+        {
+            if (string.Equals(normalizedTypeCode, DocumentTypeCodes.Contract, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DomainException(
+                    "CONTRACT_NOT_FOUND",
+                    $"Không tìm thấy hợp đồng với mã định danh '{documentId}'.");
+            }
+
+            throw new DomainException(
+                "WORKFLOW_INSTANCE_NOT_FOUND",
+                $"Không tìm thấy hồ sơ '{documentId}' thuộc loại '{normalizedTypeCode}'.");
+        }
+
+        var instancesChronological = await dbContext.WorkflowInstances
+            .AsNoTracking()
+            .Include(x => x.Steps)
+            .Where(x => x.DocumentTypeCode == normalizedTypeCode && x.DocumentId == documentId)
+            .OrderBy(x => x.SubmittedAt)
+            .ThenBy(x => x.Id)
+            .ToListAsync(cancellationToken);
+
+        if (instancesChronological.Count == 0)
+        {
+            return new DocumentApprovalProgressResponse
+            {
+                DocumentTypeCode = normalizedTypeCode,
+                DocumentId = header.DocumentId,
+                DocumentCode = header.DocumentCode,
+                DocumentTitle = header.DocumentTitle,
+                DocumentStatus = header.DocumentStatus,
+                HasWorkflow = false,
+                TotalRounds = 0,
+                ActiveRound = null,
+                CompletedSteps = [],
+                CurrentStep = null,
+                RemainingSteps = [],
+                Rounds = []
+            };
+        }
+
+        var currentUserId = currentUserService.UserId;
+        var roundsChronological = instancesChronological
+            .Select((instance, index) => MapProgressRound(instance, index + 1, currentUserId))
+            .ToList();
+
+        var roundsNewestFirst = roundsChronological
+            .OrderByDescending(r => r.RoundNumber)
+            .ToList();
+
+        var primaryRound = roundsNewestFirst.FirstOrDefault(r =>
+            string.Equals(r.Status, WorkflowInstanceStatuses.InProgress, StringComparison.OrdinalIgnoreCase))
+            ?? roundsNewestFirst[0];
+
+        var completedSteps = primaryRound.Steps
+            .Where(s =>
+                string.Equals(s.Status, WorkflowStepStatuses.Approved, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(s.Status, WorkflowStepStatuses.Rejected, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(s.Status, WorkflowStepStatuses.RevisionRequested, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var currentStep = primaryRound.Steps.FirstOrDefault(s =>
+            string.Equals(primaryRound.Status, WorkflowInstanceStatuses.InProgress, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(s.Status, WorkflowStepStatuses.InProgress, StringComparison.OrdinalIgnoreCase) &&
+            s.StepOrder == primaryRound.CurrentStepOrder);
+
+        var remainingSteps = primaryRound.Steps
+            .Where(s =>
+                (currentStep is null || s.StepInstanceId != currentStep.StepInstanceId) &&
+                !completedSteps.Any(c => c.StepInstanceId == s.StepInstanceId))
+            .ToList();
+
+        return new DocumentApprovalProgressResponse
+        {
+            DocumentTypeCode = normalizedTypeCode,
+            DocumentId = header.DocumentId,
+            DocumentCode = header.DocumentCode,
+            DocumentTitle = header.DocumentTitle,
+            DocumentStatus = header.DocumentStatus,
+            HasWorkflow = true,
+            TotalRounds = roundsNewestFirst.Count,
+            ActiveRound = new ApprovalRoundSummaryResponse
+            {
+                RoundNumber = primaryRound.RoundNumber,
+                WorkflowInstanceId = primaryRound.WorkflowInstanceId,
+                WorkflowDefinitionVersion = primaryRound.WorkflowDefinitionVersion,
+                Status = primaryRound.Status,
+                CurrentStepOrder = primaryRound.CurrentStepOrder,
+                TotalSteps = primaryRound.TotalSteps,
+                SubmittedByName = primaryRound.SubmittedByName,
+                SubmittedAt = primaryRound.SubmittedAt,
+                CompletedAt = primaryRound.CompletedAt
+            },
+            CompletedSteps = completedSteps,
+            CurrentStep = currentStep,
+            RemainingSteps = remainingSteps,
+            Rounds = roundsNewestFirst
+        };
+    }
+
     public Task<ApprovalActionResultResponse> ApproveStepAsync(
         Guid instanceId,
         Guid stepInstanceId,
@@ -1013,6 +1133,55 @@ public sealed class WorkflowEngineService(
             SubmittedAt = instance.SubmittedAt,
             CompletedAt = instance.CompletedAt,
             Version = instance.Version,
+            Steps = steps
+        };
+    }
+
+    private static ApprovalRoundDetailResponse MapProgressRound(
+        WorkflowInstance instance,
+        int roundNumber,
+        Guid? currentUserId)
+    {
+        var isInstanceInProgress = string.Equals(
+            instance.Status,
+            WorkflowInstanceStatuses.InProgress,
+            StringComparison.OrdinalIgnoreCase);
+
+        var steps = instance.Steps
+            .OrderBy(s => s.StepOrder)
+            .Select(s => new ApprovalProgressStepResponse
+            {
+                StepInstanceId = s.Id,
+                StepOrder = s.StepOrder,
+                StepName = s.StepName,
+                RequiredRole = s.RequiredRole,
+                AssigneeUserId = s.AssigneeUserId,
+                AssigneeName = s.AssigneeName,
+                Status = s.Status,
+                Decision = s.Decision,
+                Comment = s.Comment,
+                ActedByName = s.ActedByName,
+                ActedAt = s.ActedAt,
+                CanCurrentUserAct =
+                    currentUserId.HasValue &&
+                    isInstanceInProgress &&
+                    s.StepOrder == instance.CurrentStepOrder &&
+                    string.Equals(s.Status, WorkflowStepStatuses.InProgress, StringComparison.OrdinalIgnoreCase) &&
+                    s.AssigneeUserId == currentUserId.Value
+            })
+            .ToList();
+
+        return new ApprovalRoundDetailResponse
+        {
+            RoundNumber = roundNumber,
+            WorkflowInstanceId = instance.Id,
+            WorkflowDefinitionVersion = instance.WorkflowDefinitionVersion,
+            Status = instance.Status,
+            CurrentStepOrder = instance.CurrentStepOrder,
+            TotalSteps = steps.Count,
+            SubmittedByName = instance.SubmittedByName,
+            SubmittedAt = instance.SubmittedAt,
+            CompletedAt = instance.CompletedAt,
             Steps = steps
         };
     }

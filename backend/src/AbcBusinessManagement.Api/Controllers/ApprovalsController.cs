@@ -62,6 +62,22 @@ public sealed class ApprovalsController(IWorkflowEngineService workflowEngineSer
         return Ok(instances);
     }
 
+    [HttpGet("progress")]
+    [ProducesResponseType(typeof(DocumentApprovalProgressResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetProgress(
+        [FromQuery] string documentTypeCode,
+        [FromQuery] Guid documentId,
+        CancellationToken cancellationToken = default)
+    {
+        var progress = await workflowEngineService.GetDocumentProgressAsync(
+            documentTypeCode,
+            documentId,
+            cancellationToken);
+
+        return Ok(progress);
+    }
+
     [HttpPost("instances/{instanceId:guid}/steps/{stepInstanceId:guid}/approve")]
     [ProducesResponseType(typeof(ApprovalActionResultResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]

@@ -7,9 +7,12 @@ using AbcBusinessManagement.Application.Interfaces;
 using AbcBusinessManagement.Domain.Common;
 using AbcBusinessManagement.Domain.Constants;
 using AbcBusinessManagement.Domain.Entities;
+using AbcBusinessManagement.Infrastructure.Options;
 using AbcBusinessManagement.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace AbcBusinessManagement.Infrastructure.Services;
@@ -19,6 +22,10 @@ public sealed class ContractService(
     ICurrentUserService currentUserService,
     IAuditLogService auditLogService,
     IWorkflowEngineService workflowEngineService,
+    IDocumentCodeGenerator documentCodeGenerator,
+    IDateTimeProvider dateTimeProvider,
+    IOptions<FileStorageOptions> fileStorageOptions,
+    IHostEnvironment hostEnvironment,
     ILogger<ContractService> logger) : IContractService
 {
     public async Task<PagedResult<ContractSummaryResponse>> GetContractsAsync(
@@ -73,29 +80,100 @@ public sealed class ContractService(
             (_, false) => contracts.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.ContractCode)
         };
 
-        var items = await contracts
+        var rawItems = await contracts
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(x => new ContractSummaryResponse
+            .Select(x => new
             {
-                Id = x.Id,
-                ContractCode = x.ContractCode,
-                ContractName = x.ContractName,
-                CustomerId = x.CustomerId,
+                x.Id,
+                x.ContractCode,
+                x.ContractName,
+                x.CustomerId,
                 CustomerCode = x.Customer.CustomerCode,
                 CustomerName = x.Customer.CompanyName,
-                EffectiveFrom = x.EffectiveFrom,
-                EffectiveTo = x.EffectiveTo,
-                ContractValue = x.ContractValue,
-                Currency = x.Currency,
-                Status = x.Status,
+                x.EffectiveFrom,
+                x.EffectiveTo,
+                x.ContractValue,
+                x.Currency,
+                x.Status,
                 AttachmentCount = x.Attachments.Count,
-                CreatedBy = x.CreatedBy,
-                CreatedAt = x.CreatedAt,
-                UpdatedBy = x.UpdatedBy,
-                UpdatedAt = x.UpdatedAt
+                x.CreatedBy,
+                x.CreatedAt,
+                x.UpdatedBy,
+                x.UpdatedAt
             })
             .ToListAsync(cancellationToken);
+
+        var activeApprovalContractIds = rawItems
+            .Where(x =>
+                string.Equals(x.Status, ContractStatusConstants.Submitted, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(x.Status, ContractStatusConstants.UnderReview, StringComparison.OrdinalIgnoreCase))
+            .Select(x => x.Id)
+            .Distinct()
+            .ToList();
+
+        var activeWorkflowByContractId = new Dictionary<Guid, ActiveWorkflowSnapshot>();
+        if (activeApprovalContractIds.Count > 0)
+        {
+            var activeSteps = await dbContext.WorkflowStepInstances
+                .AsNoTracking()
+                .Where(s =>
+                    s.WorkflowInstance != null &&
+                    s.WorkflowInstance.DocumentTypeCode == DocumentTypeCodes.Contract &&
+                    s.WorkflowInstance.Status == WorkflowInstanceStatuses.InProgress &&
+                    activeApprovalContractIds.Contains(s.WorkflowInstance.DocumentId) &&
+                    s.StepOrder == s.WorkflowInstance.CurrentStepOrder)
+                .Select(s => new
+                {
+                    s.WorkflowInstance!.DocumentId,
+                    s.WorkflowInstance!.SubmittedAt,
+                    s.WorkflowInstance!.CurrentStepOrder,
+                    TotalSteps = s.WorkflowInstance!.Steps.Count,
+                    s.StepName,
+                    s.AssigneeName
+                })
+                .ToListAsync(cancellationToken);
+
+            foreach (var group in activeSteps.GroupBy(w => w.DocumentId))
+            {
+                var latest = group.OrderByDescending(x => x.SubmittedAt).First();
+                activeWorkflowByContractId[group.Key] = new ActiveWorkflowSnapshot(
+                    latest.CurrentStepOrder,
+                    latest.TotalSteps,
+                    latest.StepName,
+                    latest.AssigneeName);
+            }
+        }
+
+        var items = rawItems
+            .Select(x =>
+            {
+                activeWorkflowByContractId.TryGetValue(x.Id, out var progress);
+                return new ContractSummaryResponse
+                {
+                    Id = x.Id,
+                    ContractCode = x.ContractCode,
+                    ContractName = x.ContractName,
+                    CustomerId = x.CustomerId,
+                    CustomerCode = x.CustomerCode,
+                    CustomerName = x.CustomerName,
+                    EffectiveFrom = x.EffectiveFrom,
+                    EffectiveTo = x.EffectiveTo,
+                    ContractValue = x.ContractValue,
+                    Currency = x.Currency,
+                    Status = x.Status,
+                    AttachmentCount = x.AttachmentCount,
+                    CreatedBy = x.CreatedBy,
+                    CreatedAt = x.CreatedAt,
+                    UpdatedBy = x.UpdatedBy,
+                    UpdatedAt = x.UpdatedAt,
+                    CurrentStepOrder = progress?.CurrentStepOrder,
+                    TotalSteps = progress?.TotalSteps,
+                    CurrentStepName = progress?.CurrentStepName,
+                    CurrentAssigneeName = progress?.CurrentAssigneeName
+                };
+            })
+            .ToList();
 
         return new PagedResult<ContractSummaryResponse>
         {
@@ -131,11 +209,13 @@ public sealed class ContractService(
         }
 
         var actor = currentUserService.ActorDisplay;
-        var year = DateTime.UtcNow.Year;
         for (var attempt = 1; attempt <= AuditConstants.MaxContractCodeRetries; attempt++)
         {
-            var nextCode = await GenerateNextContractCodeAsync(year, cancellationToken);
-            var now = DateTime.UtcNow;
+            var nextCode = await documentCodeGenerator.GenerateNextCodeAsync(
+                DocumentTypeCodes.Contract,
+                "HD",
+                cancellationToken);
+            var now = dateTimeProvider.UtcNow;
 
             var contract = new Contract
             {
@@ -233,6 +313,17 @@ public sealed class ContractService(
         UpdateContractRequest request,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM contracts WHERE id = {id} FOR UPDATE",
+                cancellationToken);
+        }
+
         var contract = await dbContext.Contracts
             .Include(x => x.Customer)
             .Include(x => x.Attachments)
@@ -291,7 +382,7 @@ public sealed class ContractService(
         contract.PaymentTerms = trimmedPaymentTerms;
         contract.ServiceTerms = trimmedServiceTerms;
         contract.UpdatedBy = actor;
-        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedAt = dateTimeProvider.UtcNow;
 
         auditLogService.AddEntry(new AuditLogEntryInput
         {
@@ -309,6 +400,10 @@ public sealed class ContractService(
         });
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         logger.LogInformation(
             "Updated contract {ContractCode} ({ContractId}) by {Actor}",
@@ -367,7 +462,7 @@ public sealed class ContractService(
                 $"Không tìm thấy hợp đồng với mã định danh '{id}'.");
         }
 
-        // Quy tắc CTR-04: Chỉ cho phép nhân bản từ hợp đồng đã bị Từ chối (Rejected)
+        // Quy tắc CTR-04: Chỉ cho phép nhân bản từ hợp đồng đã bị Từ chối
         if (!string.Equals(source.Status, ContractStatusConstants.Rejected, StringComparison.OrdinalIgnoreCase))
         {
             throw new DomainException(
@@ -384,12 +479,14 @@ public sealed class ContractService(
         }
 
         var actor = currentUserService.ActorDisplay;
-        var year = DateTime.UtcNow.Year;
 
         for (var attempt = 1; attempt <= AuditConstants.MaxContractCodeRetries; attempt++)
         {
-            var nextCode = await GenerateNextContractCodeAsync(year, cancellationToken);
-            var now = DateTime.UtcNow;
+            var nextCode = await documentCodeGenerator.GenerateNextCodeAsync(
+                DocumentTypeCodes.Contract,
+                "HD",
+                cancellationToken);
+            var now = dateTimeProvider.UtcNow;
 
             var cloned = new Contract
             {
@@ -476,26 +573,149 @@ public sealed class ContractService(
             "Hệ thống đang xử lý nhiều yêu cầu cấp mã hợp đồng đồng thời. Vui lòng thử lại sau giây lát.");
     }
 
-    private async Task<string> GenerateNextContractCodeAsync(int year, CancellationToken cancellationToken)
+    public async Task DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
     {
-        var prefix = $"HD-{year}-";
-        var existingCodes = await dbContext.Contracts
-            .AsNoTracking()
-            .Where(x => x.ContractCode.StartsWith(prefix))
-            .Select(x => x.ContractCode)
-            .ToListAsync(cancellationToken);
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
 
-        var maxSequence = 0;
-        foreach (var code in existingCodes)
+        if (dbContext.Database.IsNpgsql())
         {
-            var suffix = code[prefix.Length..];
-            if (int.TryParse(suffix, out var sequence) && sequence > maxSequence)
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT id FROM contracts WHERE id = {id} FOR UPDATE",
+                cancellationToken);
+        }
+
+        var contract = await dbContext.Contracts
+            .Include(x => x.Customer)
+            .Include(x => x.Attachments)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (contract is null)
+        {
+            throw new DomainException(
+                "CONTRACT_NOT_FOUND",
+                $"Không tìm thấy hợp đồng với mã định danh '{id}'.");
+        }
+
+        var isDraft = string.Equals(contract.Status, ContractStatusConstants.Draft, StringComparison.OrdinalIgnoreCase);
+        var hasWorkflowHistory = await dbContext.WorkflowInstances
+            .AsNoTracking()
+            .AnyAsync(
+                w => w.DocumentTypeCode == DocumentTypeCodes.Contract && w.DocumentId == contract.Id,
+                cancellationToken);
+
+        // Quy tắc CTR-06: Cấm xóa hợp đồng Active và chỉ cho phép xóa Bản nháp chưa từng trình duyệt
+        if (!isDraft || hasWorkflowHistory)
+        {
+            throw new DomainException(
+                "CONTRACT_DELETE_FORBIDDEN",
+                string.Equals(contract.Status, ContractStatusConstants.Active, StringComparison.OrdinalIgnoreCase)
+                    ? $"Không thể xóa hợp đồng '{contract.ContractCode}' đang có hiệu lực."
+                    : $"Không thể xóa hợp đồng '{contract.ContractCode}'. Chỉ được phép xóa hợp đồng ở trạng thái Bản nháp chưa từng gửi duyệt.");
+        }
+
+        var uploadRoot = ContractAttachmentService.ResolveStorageRoot(fileStorageOptions.Value, hostEnvironment);
+        var physicalFilesToDelete = new List<string>(contract.Attachments.Count);
+        foreach (var attachment in contract.Attachments)
+        {
+            try
             {
-                maxSequence = sequence;
+                physicalFilesToDelete.Add(ContractAttachmentService.ResolvePhysicalPath(uploadRoot, attachment.FilePath));
+            }
+            catch (DomainException)
+            {
+                // Bỏ qua đường dẫn không hợp lệ để không cản trở quá trình xóa bản ghi hợp đồng nháp
             }
         }
 
-        return $"{prefix}{maxSequence + 1:D3}";
+        var oldSnapshot = new
+        {
+            contract.Id,
+            contract.ContractCode,
+            contract.ContractName,
+            contract.CustomerId,
+            contract.Customer.CustomerCode,
+            CustomerName = contract.Customer.CompanyName,
+            contract.EffectiveFrom,
+            contract.EffectiveTo,
+            contract.ContractValue,
+            contract.Currency,
+            contract.PaymentTerms,
+            contract.ServiceTerms,
+            contract.Status,
+            Attachments = contract.Attachments
+                .Select(a => new { a.Id, a.FileName, a.FileSize, a.ContentType })
+                .ToList()
+        };
+
+        var contractCode = contract.ContractCode;
+        var contractId = contract.Id;
+
+        auditLogService.AddEntry(new AuditLogEntryInput
+        {
+            EntityType = AuditActionConstants.EntityTypes.Contract,
+            EntityId = contractId,
+            EntityCode = contractCode,
+            Action = AuditActionConstants.Actions.Delete,
+            PreviousStatus = contract.Status,
+            NewStatus = null,
+            OldValues = oldSnapshot,
+            Note = $"Xóa hợp đồng bản nháp {contractCode}."
+        });
+
+        dbContext.Contracts.Remove(contract);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
+        foreach (var filePath in physicalFilesToDelete)
+        {
+            TryDeletePhysicalFile(filePath);
+        }
+
+        TryDeleteEmptyContractFolder(Path.Combine(uploadRoot, contractId.ToString("D")));
+
+        logger.LogInformation(
+            "Deleted draft contract {ContractCode} ({ContractId}) by {Actor}",
+            contractCode,
+            contractId,
+            currentUserService.ActorDisplay);
+    }
+
+    private void TryDeletePhysicalFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to delete physical attachment file {FilePath} after deleting contract", path);
+        }
+    }
+
+    private void TryDeleteEmptyContractFolder(string folderPath)
+    {
+        try
+        {
+            if (Directory.Exists(folderPath) && !Directory.EnumerateFileSystemEntries(folderPath).Any())
+            {
+                Directory.Delete(folderPath);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to clean up empty attachment directory {FolderPath}", folderPath);
+        }
     }
 
     private static bool IsContractCodeUniqueViolation(DbUpdateException exception)
@@ -568,4 +788,10 @@ public sealed class ContractService(
             }).ToList()
         };
     }
+
+    private sealed record ActiveWorkflowSnapshot(
+        int CurrentStepOrder,
+        int TotalSteps,
+        string? CurrentStepName,
+        string? CurrentAssigneeName);
 }

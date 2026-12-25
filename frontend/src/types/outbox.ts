@@ -61,6 +61,30 @@ export interface ContractLifecycleRunResult {
   executedAtUtc: string;
 }
 
+export interface DocumentLifecycleRunResult {
+  evaluatedDate: string;
+  lockAcquired: boolean;
+  activatedContractCount: number;
+  expiredContractCount: number;
+  activatedPriceListCount: number;
+  supersededPriceListCount: number;
+  expiredPriceListCount: number;
+  activatedContractCodes: string[];
+  expiredContractCodes: string[];
+  activatedPriceListCodes: string[];
+  supersededPriceListCodes: string[];
+  expiredPriceListCodes: string[];
+  expiringContractAlertCount: number;
+  expiringPriceListAlertCount: number;
+  executedAtUtc: string;
+}
+
+export interface ExpiryAlertLevel {
+  thresholdDays: 7 | 15 | 30;
+  severity: 'Danger' | 'Warning' | 'Info';
+  label: string;
+}
+
 export const OUTBOX_STATUS_LABELS: Record<OutboxEventStatus, string> = {
   Pending: 'Đang chờ xử lý',
   Processing: 'Đang gửi',
@@ -120,4 +144,56 @@ export function canRetryOutboxEvent(
     return retryCount === undefined ? true : retryCount > 0;
   }
   return false;
+}
+
+export function resolveExpiryAlertLevel(
+  daysRemaining: number
+): ExpiryAlertLevel | null {
+  if (!Number.isFinite(daysRemaining) || daysRemaining < 0 || daysRemaining > 30) {
+    return null;
+  }
+  if (daysRemaining <= 7) {
+    return {
+      thresholdDays: 7,
+      severity: 'Danger',
+      label: daysRemaining === 0 ? 'Hết hạn hôm nay' : `Còn ${daysRemaining} ngày`,
+    };
+  }
+  if (daysRemaining <= 15) {
+    return {
+      thresholdDays: 15,
+      severity: 'Warning',
+      label: `Còn ${daysRemaining} ngày`,
+    };
+  }
+  return {
+    thresholdDays: 30,
+    severity: 'Info',
+    label: `Còn ${daysRemaining} ngày`,
+  };
+}
+
+export function formatDocumentLifecycleSummary(
+  res: DocumentLifecycleRunResult
+): string {
+  const parts: string[] = [];
+
+  const contractAct = res.activatedContractCodes.length;
+  const contractExp = res.expiredContractCodes.length;
+  parts.push(
+    `Hợp đồng: kích hoạt ${contractAct}, hết hiệu lực ${contractExp}`
+  );
+
+  const plAct = res.activatedPriceListCodes.length;
+  const plSup = res.supersededPriceListCodes.length;
+  const plExp = res.expiredPriceListCodes.length;
+  parts.push(
+    `Bảng giá: kích hoạt ${plAct}, thay thế ${plSup}, hết hiệu lực ${plExp}`
+  );
+
+  parts.push(
+    `Cảnh báo sắp hết hạn mới: ${res.expiringContractAlertCount} hợp đồng, ${res.expiringPriceListAlertCount} bảng giá`
+  );
+
+  return `${parts.join('; ')}.`;
 }

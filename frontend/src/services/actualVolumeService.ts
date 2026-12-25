@@ -5,6 +5,7 @@ import type {
   ActualVolumeQueryParams,
   ActualVolumeSummary,
   ActualVolumeTransitionRequest,
+  ContractSuggestedServicesResponse,
   CreateActualVolumeRequest,
   ReopenActualVolumeDraftRequest,
   UnlockActualVolumeRequest,
@@ -32,6 +33,21 @@ export async function getActualVolumeById(
   const response = await apiClient.get<ActualVolumeDetail>(
     `/actual-volumes/${id}`,
     { signal }
+  );
+  return response.data;
+}
+
+export async function getSuggestedServicesForContract(
+  contractId: string,
+  asOfDate?: string,
+  signal?: AbortSignal
+): Promise<ContractSuggestedServicesResponse> {
+  const response = await apiClient.get<ContractSuggestedServicesResponse>(
+    `/actual-volumes/contracts/${contractId}/suggested-services`,
+    {
+      params: { asOfDate: asOfDate || undefined },
+      signal,
+    }
   );
   return response.data;
 }

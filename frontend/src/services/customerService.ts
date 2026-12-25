@@ -2,6 +2,7 @@ import { apiClient } from '@/services/apiClient';
 import type { Customer } from '@/types/contract';
 import type {
   CreateCustomerRequest,
+  CustomerOverviewResponse,
   CustomerQueryParams,
   UpdateCustomerRequest,
   UpdateCustomerStatusRequest,
@@ -29,6 +30,17 @@ export async function getCustomerById(
   const response = await apiClient.get<Customer>(`/customers/${customerId}`, {
     signal,
   });
+  return response.data;
+}
+
+export async function getCustomerOverview(
+  customerId: string,
+  signal?: AbortSignal
+): Promise<CustomerOverviewResponse> {
+  const response = await apiClient.get<CustomerOverviewResponse>(
+    `/customers/${customerId}/overview`,
+    { signal }
+  );
   return response.data;
 }
 

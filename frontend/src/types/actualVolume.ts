@@ -131,6 +131,33 @@ export interface ActualVolumeDetail {
   items: ActualVolumeItem[];
 }
 
+export type SuggestedServiceSource = 'Contract' | 'Customer' | 'Catalog';
+
+export interface SuggestedServiceItem {
+  serviceCode: string;
+  serviceName: string;
+  serviceCategory: string;
+  serviceCategoryName: string;
+  unitOfMeasure: string;
+  unitDisplayName: string;
+  unitPrice?: number | null;
+  vatRate: number;
+  priceListId?: string | null;
+  priceListCode?: string | null;
+  priceListItemId?: string | null;
+  source: SuggestedServiceSource | string;
+  sourceLabel: string;
+}
+
+export interface ContractSuggestedServicesResponse {
+  contractId: string;
+  contractCode: string;
+  customerId: string;
+  asOfDate: string;
+  hasEffectivePriceList: boolean;
+  items: SuggestedServiceItem[];
+}
+
 export const ACTUAL_VOLUME_STATUS_LABELS: Record<ActualVolumeStatus, string> = {
   Draft: 'Đang nhập liệu',
   Reconciled: 'Đã đối soát',

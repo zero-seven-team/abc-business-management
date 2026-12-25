@@ -21,6 +21,7 @@ import { getPriceListServiceCatalog } from '@/services/priceListService';
 import {
   createActualVolume,
   getActualVolumeById,
+  getSuggestedServicesForContract,
   updateActualVolume,
 } from '@/services/actualVolumeService';
 import { extractProblemDetails } from '@/services/apiClient';
@@ -34,8 +35,15 @@ import {
   computeClampedPeriodBounds,
   formatQuantityVN,
   type ActualVolumeDetail,
+  type ContractSuggestedServicesResponse,
+  type SuggestedServiceItem,
 } from '@/types/actualVolume';
-import { cn, formatDateVN, getVietnamTodayDateOnly } from '@/lib/utils';
+import {
+  cn,
+  formatCurrencyVND,
+  formatDateVN,
+  getVietnamTodayDateOnly,
+} from '@/lib/utils';
 
 interface VolumeFormRow {
   localId: string;
@@ -88,6 +96,9 @@ export const ActualVolumeFormPage: React.FC = () => {
   const [catalogTemplates, setCatalogTemplates] = useState<
     StandardServiceTemplate[]
   >([]);
+  const [suggestedServices, setSuggestedServices] =
+    useState<ContractSuggestedServicesResponse | null>(null);
+  const [loadingSuggested, setLoadingSuggested] = useState(false);
   const [existingDetail, setExistingDetail] =
     useState<ActualVolumeDetail | null>(null);
 
@@ -237,6 +248,37 @@ export const ActualVolumeFormPage: React.FC = () => {
     [contracts, form.contractId]
   );
 
+  // Tải danh sách dịch vụ gợi ý từ bảng giá hiệu lực của hợp đồng/khách hàng (ưu tiên Contract > Customer)
+  useEffect(() => {
+    if (!form.contractId) {
+      setSuggestedServices(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setLoadingSuggested(true);
+
+    getSuggestedServicesForContract(
+      form.contractId,
+      form.periodFrom || undefined,
+      controller.signal
+    )
+      .then((res) => {
+        setSuggestedServices(res);
+      })
+      .catch((err) => {
+        if (axios.isCancel(err)) return;
+        setSuggestedServices(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadingSuggested(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [form.contractId, form.periodFrom]);
+
   const handleContractOrPeriodChange = (
     nextContractId: string,
     nextPeriod: string
@@ -263,6 +305,31 @@ export const ActualVolumeFormPage: React.FC = () => {
         r.localId === localId ? { ...r, ...patch } : r
       ),
     }));
+  };
+
+  const addSuggestedServiceRow = (item: SuggestedServiceItem) => {
+    setForm((prev) => {
+      const newRow: VolumeFormRow = {
+        localId: `sug-${item.serviceCode}-${Date.now()}`,
+        serviceCode: item.serviceCode,
+        serviceName: item.serviceName,
+        serviceCategory: item.serviceCategory,
+        unitOfMeasure: item.unitOfMeasure,
+        quantity: '',
+        operationDate: prev.periodFrom,
+        referenceNo: '',
+        notes: '',
+        priceListItemId: item.priceListItemId ?? '',
+      };
+      const hasOnlyBlank =
+        prev.items.length === 1 &&
+        !prev.items[0].serviceCode.trim() &&
+        !prev.items[0].serviceName.trim();
+      return {
+        ...prev,
+        items: hasOnlyBlank ? [newRow] : [...prev.items, newRow],
+      };
+    });
   };
 
   const addTemplateRow = (tpl: StandardServiceTemplate) => {
@@ -579,22 +646,61 @@ export const ActualVolumeFormPage: React.FC = () => {
               </Button>
             </CardHeader>
             <CardContent className="space-y-3 text-xs">
-              {catalogTemplates.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-[#F8FAFC] px-3 py-2">
-                  <span className="text-[11px] font-medium text-slate-500">
-                    Chọn nhanh dịch vụ chuẩn:
+              {loadingSuggested ? (
+                <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-[#F8FAFC] px-3 py-2 text-[11px] text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1D4ED8]" />
+                  <span>Đang tải dịch vụ gợi ý từ bảng giá hiệu lực…</span>
+                </div>
+              ) : suggestedServices &&
+                suggestedServices.hasEffectivePriceList &&
+                suggestedServices.items.length > 0 ? (
+                <div
+                  data-testid="suggested-services-bar"
+                  className="flex flex-wrap items-center gap-1.5 rounded-lg border border-blue-200/80 bg-blue-50/50 px-3 py-2"
+                >
+                  <span className="text-[11px] font-medium text-blue-900">
+                    Gợi ý từ bảng giá hiệu lực:
                   </span>
-                  {catalogTemplates.slice(0, 6).map((tpl) => (
+                  {suggestedServices.items.map((item) => (
                     <button
-                      key={tpl.serviceCode}
+                      key={`${item.serviceCategory}-${item.serviceCode}`}
                       type="button"
-                      onClick={() => addTemplateRow(tpl)}
-                      className="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                      onClick={() => addSuggestedServiceRow(item)}
+                      title={`${item.serviceName} · ${item.sourceLabel}${item.priceListCode ? ` (${item.priceListCode})` : ''}${item.unitPrice != null ? ` · ${formatCurrencyVND(item.unitPrice)}/${item.unitDisplayName}` : ''}`}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800 hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
                     >
-                      + {tpl.serviceCode}
+                      <span>+ {item.serviceCode}</span>
+                      <span
+                        className={cn(
+                          'rounded px-1 py-0.2 text-[10px] font-semibold',
+                          item.source === 'Contract'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-sky-50 text-sky-700'
+                        )}
+                      >
+                        {item.source === 'Contract' ? 'HĐ' : 'KH'}
+                      </span>
                     </button>
                   ))}
                 </div>
+              ) : (
+                catalogTemplates.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-[#F8FAFC] px-3 py-2">
+                    <span className="text-[11px] font-medium text-slate-500">
+                      Chọn nhanh dịch vụ chuẩn:
+                    </span>
+                    {catalogTemplates.slice(0, 6).map((tpl) => (
+                      <button
+                        key={tpl.serviceCode}
+                        type="button"
+                        onClick={() => addTemplateRow(tpl)}
+                        className="cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8]"
+                      >
+                        + {tpl.serviceCode}
+                      </button>
+                    ))}
+                  </div>
+                )
               )}
 
               <div className="space-y-3">

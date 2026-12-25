@@ -16,7 +16,8 @@ public sealed record DocumentStatusTransition(
 
 public sealed record PendingDocumentMetadata(
     string? CustomerName,
-    decimal? DocumentValue);
+    decimal? DocumentValue,
+    string? ValueSummaryLabel = null);
 
 public sealed record DocumentProgressHeader(
     Guid DocumentId,

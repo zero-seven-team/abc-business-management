@@ -425,6 +425,7 @@ public sealed class WorkflowEngineService(
                     DocumentTitle = x.DocumentTitle,
                     CustomerName = docMeta?.CustomerName,
                     ContractValue = docMeta?.DocumentValue,
+                    ValueSummaryLabel = docMeta?.ValueSummaryLabel,
                     SubmittedByName = x.SubmittedByName,
                     SubmittedAt = x.SubmittedAt,
                     InstanceVersion = x.InstanceVersion,
@@ -887,6 +888,17 @@ public sealed class WorkflowEngineService(
             {
                 await transaction.CommitAsync(cancellationToken);
             }
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && pg.SqlState == "23P01")
+        {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
+            throw new DomainException(
+                "PRICE_LIST_OVERLAP_CONFLICT",
+                "Khoảng thời gian hiệu lực của bảng giá bị chồng lấn với một bảng giá đang hiệu lực khác cùng phạm vi và nhóm dịch vụ.");
         }
         catch (DbUpdateConcurrencyException)
         {

@@ -98,6 +98,7 @@ public sealed class PendingApprovalItemResponse
     public string DocumentTitle { get; init; } = string.Empty;
     public string? CustomerName { get; init; }
     public decimal? ContractValue { get; init; }
+    public string? ValueSummaryLabel { get; init; }
     public string SubmittedByName { get; init; } = string.Empty;
     public DateTime SubmittedAt { get; init; }
     public int InstanceVersion { get; init; }

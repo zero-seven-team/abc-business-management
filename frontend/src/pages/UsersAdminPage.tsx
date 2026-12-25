@@ -358,8 +358,11 @@ export const UsersAdminPage: React.FC = () => {
           <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Người dùng &amp; Phân quyền
           </h1>
-          <span className="font-mono text-xs text-slate-500 tabular-nums">
-            {kpi.total} tài khoản
+          <span className="text-xs text-slate-500">
+            <span className="font-medium text-slate-700 tabular-nums">
+              {kpi.total}
+            </span>{' '}
+            tài khoản
           </span>
         </div>
 
@@ -567,9 +570,13 @@ export const UsersAdminPage: React.FC = () => {
                             >
                               {roleMeta.label}
                             </span>
-                            <div className="mt-0.5 text-[11px] text-slate-500">
-                              {item.department}
-                            </div>
+                            {item.department &&
+                              item.department.trim().toLowerCase() !==
+                                roleMeta.label.trim().toLowerCase() && (
+                                <div className="mt-0.5 text-[11px] text-slate-500">
+                                  {item.department}
+                                </div>
+                              )}
                           </td>
                           <td className="py-2.5 px-3 whitespace-nowrap">
                             <Badge variant={isActive ? 'Active' : 'Locked'}>
@@ -636,8 +643,15 @@ export const UsersAdminPage: React.FC = () => {
               {/* Pagination Footer */}
               <div className="flex flex-col gap-3 border-t border-slate-200/80 px-5 py-3 text-xs text-slate-600 md:flex-row md:items-center md:justify-between">
                 <div className="whitespace-nowrap">
-                  Hiển thị <strong className="font-mono font-medium text-slate-900">{startItem}–{endItem}</strong> trong tổng số{' '}
-                  <strong className="font-mono font-medium text-slate-900">{totalItems}</strong> tài khoản
+                  Hiển thị{' '}
+                  <strong className="font-medium text-slate-900 tabular-nums">
+                    {startItem}–{endItem}
+                  </strong>{' '}
+                  trong tổng số{' '}
+                  <strong className="font-medium text-slate-900 tabular-nums">
+                    {totalItems}
+                  </strong>{' '}
+                  tài khoản
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -651,7 +665,7 @@ export const UsersAdminPage: React.FC = () => {
                         setPage(1);
                       }}
                       wrapperClassName="w-[70px] shrink-0"
-                      className="h-8 py-1.5 text-xs font-mono"
+                      className="h-8 py-1.5 text-xs tabular-nums"
                     >
                       <option value="10">10</option>
                       <option value="20">20</option>
@@ -669,7 +683,7 @@ export const UsersAdminPage: React.FC = () => {
                       <ChevronLeft className="h-3.5 w-3.5" />
                       <span>Trước</span>
                     </Button>
-                    <span className="px-2 font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
+                    <span className="px-2 text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
                       Trang {page} / {totalPages}
                     </span>
                     <Button
@@ -697,8 +711,8 @@ export const UsersAdminPage: React.FC = () => {
           aria-labelledby="user-modal-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
-          <div className="w-full max-w-xl rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
+          <div className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
               <div>
                 <h2
                   id="user-modal-title"
@@ -733,7 +747,12 @@ export const UsersAdminPage: React.FC = () => {
               </button>
             </div>
 
-            <form noValidate onSubmit={handleSaveUser} className="p-6 space-y-4">
+            <form
+              noValidate
+              onSubmit={handleSaveUser}
+              className="flex min-h-0 flex-1 flex-col overflow-hidden"
+            >
+              <div className="flex-1 overflow-y-auto space-y-4 p-6">
               {formServerError && (
                 <Alert variant="danger">{formServerError}</Alert>
               )}
@@ -926,7 +945,9 @@ export const UsersAdminPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
+              </div>
+
+              <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
                 <Button
                   variant="secondary"
                   disabled={formSaving}

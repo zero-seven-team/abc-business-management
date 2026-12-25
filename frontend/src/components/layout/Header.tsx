@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getInitials, getRoleMetadata } from '@/types/auth';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 
 interface BreadcrumbMeta {
   section: string;
@@ -65,6 +66,13 @@ function getBreadcrumbMeta(pathname: string): BreadcrumbMeta {
       current: 'Chờ tôi duyệt',
     };
   }
+  if (pathname.startsWith('/notifications')) {
+    return {
+      section: 'Trang chủ',
+      sectionTo: '/',
+      current: 'Thông báo của tôi',
+    };
+  }
   if (pathname.startsWith('/audit-logs')) {
     return {
       section: 'Giám sát hệ thống',
@@ -83,10 +91,23 @@ function getBreadcrumbMeta(pathname: string): BreadcrumbMeta {
       current: 'Loại hồ sơ & Quy trình duyệt',
     };
   }
+  if (pathname.startsWith('/admin/outbox')) {
+    return {
+      section: 'Quản trị hệ thống',
+      current: 'Giám sát sự kiện',
+    };
+  }
   return {
     section: 'Không gian làm việc',
     current: 'Tổng quan nghiệp vụ',
   };
+}
+
+function shouldShowQuickSearch(pathname: string): boolean {
+  if (pathname === '/') return true;
+  if (pathname === '/contracts/new') return true;
+  if (/^\/contracts\/[^/]+(\/edit)?$/.test(pathname)) return true;
+  return false;
 }
 
 interface HeaderProps {
@@ -98,10 +119,16 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const breadcrumb = getBreadcrumbMeta(location.pathname);
+  const showQuickSearch = shouldShowQuickSearch(location.pathname);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setSearchTerm('');
+    setMenuOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -177,99 +204,111 @@ export const Header: React.FC<HeaderProps> = ({ onOpenMenu }) => {
         </nav>
       </div>
 
-      {/* Center Search Bar */}
-      <form
-        onSubmit={handleQuickSearchSubmit}
-        className="hidden w-64 shrink-0 items-center lg:flex xl:w-88"
-      >
-        <div className="relative w-full">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-            strokeWidth={1.65}
-          />
-          <input
-            type="search"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm mã hợp đồng, khách hàng..."
-            aria-label="Tìm kiếm nhanh hợp đồng"
-            className="h-8.5 w-full rounded-lg border border-slate-200/90 bg-[#F8FAFC] pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
-          />
-        </div>
-      </form>
-
-      {/* Right User Menu */}
-      <div
-        ref={dropdownRef}
-        className="relative flex shrink-0 items-center whitespace-nowrap"
-      >
-        <button
-          type="button"
-          onClick={() => setMenuOpen((prev) => !prev)}
-          data-testid="header-user-profile"
-          aria-expanded={menuOpen}
-          className="flex cursor-pointer items-center gap-2 rounded-lg py-1 pl-1.5 pr-2 transition-colors hover:bg-slate-100 whitespace-nowrap"
+      {/* Center Search Bar — chỉ hiện ở Trang chủ và màn hình Chi tiết/Biểu mẫu để tránh lặp thanh tìm kiếm */}
+      {showQuickSearch && (
+        <form
+          onSubmit={handleQuickSearchSubmit}
+          className="hidden w-60 shrink-0 items-center lg:flex xl:w-80"
         >
-          <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full border border-blue-200/80 bg-blue-50 text-[11px] font-semibold text-[#1D4ED8]">
-            {getInitials(user?.fullName)}
+          <div className="relative w-full">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              strokeWidth={1.65}
+            />
+            <input
+              type="search"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Tìm nhanh mã hợp đồng, khách hàng..."
+              aria-label="Tìm kiếm nhanh hợp đồng"
+              className="h-8.5 w-full rounded-lg border border-slate-200/90 bg-[#F8FAFC] pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 transition-colors focus:border-[#1D4ED8] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/15"
+            />
           </div>
-          <div className="hidden text-left whitespace-nowrap sm:block">
-            <div className="text-xs font-medium leading-tight text-slate-900 whitespace-nowrap">
-              {user?.fullName || 'Người dùng'}
-            </div>
-            <div className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight text-slate-500 whitespace-nowrap">
-              <span>{roleMeta.shortTitle}</span>
-              {user?.employeeCode && (
-                <span className="font-mono text-[10.5px] text-slate-400">
-                  {user.employeeCode}
-                </span>
-              )}
-            </div>
-          </div>
-          <ChevronDown
-            className="h-3.5 w-3.5 shrink-0 text-slate-400"
-            strokeWidth={1.75}
-          />
-        </button>
+        </form>
+      )}
 
-        {menuOpen && (
-          <div
-            role="menu"
-            className="absolute right-0 top-12 z-30 w-64 rounded-xl border border-slate-200/90 bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
+      {/* Right Actions: Notification Bell + User Profile */}
+      <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+        <NotificationBell />
+
+        <div
+          ref={dropdownRef}
+          className="relative flex shrink-0 items-center whitespace-nowrap"
+        >
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            data-testid="header-user-profile"
+            aria-expanded={menuOpen}
+            className="flex cursor-pointer items-center gap-2 rounded-lg py-1 pl-1.5 pr-2 transition-colors hover:bg-slate-100 whitespace-nowrap"
           >
-            <div className="rounded-lg bg-[#F8FAFC] px-3 py-2.5">
-              <div className="flex items-center gap-2 text-xs font-medium text-slate-900">
-                <UserIcon className="h-3.5 w-3.5 text-slate-400" strokeWidth={1.65} />
-                <span className="truncate">{user?.fullName}</span>
+            <div className="flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full border border-blue-200/80 bg-blue-50 text-[11px] font-semibold text-[#1D4ED8]">
+              {getInitials(user?.fullName)}
+            </div>
+            <div className="hidden text-left whitespace-nowrap sm:block">
+              <div className="text-xs font-medium leading-tight text-slate-900 whitespace-nowrap">
+                {user?.fullName || 'Người dùng'}
               </div>
-              <div className="mt-1 truncate text-[11px] text-slate-500">
-                {user?.email}
-              </div>
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-slate-600">
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" strokeWidth={1.65} />
-                <span className="truncate">
-                  {user?.department || roleMeta.defaultDepartment}
-                </span>
+              <div className="mt-0.5 flex items-center gap-1 text-[11px] leading-tight text-slate-500 whitespace-nowrap">
+                <span>{roleMeta.shortTitle}</span>
+                {user?.employeeCode && (
+                  <span className="font-mono text-[10.5px] text-slate-400">
+                    {user.employeeCode}
+                  </span>
+                )}
               </div>
             </div>
+            <ChevronDown
+              className="h-3.5 w-3.5 shrink-0 text-slate-400"
+              strokeWidth={1.75}
+            />
+          </button>
 
-            <div className="my-1.5 h-px bg-slate-200/80" />
-
-            <button
-              type="button"
-              role="menuitem"
-              data-testid="btn-logout"
-              onClick={() => {
-                setMenuOpen(false);
-                logout();
-              }}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#DC2626] transition-colors hover:bg-red-50"
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-12 z-30 w-64 rounded-xl border border-slate-200/90 bg-white p-2 shadow-[0_8px_24px_rgba(15,23,42,0.08)]"
             >
-              <LogOut className="h-4 w-4" strokeWidth={1.65} />
-              <span>Đăng xuất</span>
-            </button>
-          </div>
-        )}
+              <div className="rounded-lg bg-[#F8FAFC] px-3 py-2.5">
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-900">
+                  <UserIcon
+                    className="h-3.5 w-3.5 text-slate-400"
+                    strokeWidth={1.65}
+                  />
+                  <span className="truncate">{user?.fullName}</span>
+                </div>
+                <div className="mt-1 truncate text-[11px] text-slate-500">
+                  {user?.email}
+                </div>
+                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-normal text-slate-600">
+                  <Building2
+                    className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                    strokeWidth={1.65}
+                  />
+                  <span className="truncate">
+                    {user?.department || roleMeta.defaultDepartment}
+                  </span>
+                </div>
+              </div>
+
+              <div className="my-1.5 h-px bg-slate-200/80" />
+
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="btn-logout"
+                onClick={() => {
+                  setMenuOpen(false);
+                  logout();
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#DC2626] transition-colors hover:bg-red-50"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.65} />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

@@ -34,7 +34,7 @@ export interface LoginResponse {
 }
 
 export interface RoleMetadata {
-  role: UserRole;
+  role: UserRole | 'System';
   label: string;
   shortTitle: string;
   defaultDepartment: string;
@@ -42,6 +42,16 @@ export interface RoleMetadata {
   badgeClass: string;
   sidebarChipClass: string;
 }
+
+export const SYSTEM_ROLE_METADATA: RoleMetadata = {
+  role: 'System',
+  label: 'Hệ thống tự động',
+  shortTitle: 'Tác vụ hệ thống',
+  defaultDepartment: 'Hệ thống tự động',
+  departmentCode: 'HT',
+  badgeClass: 'bg-slate-100 text-slate-700',
+  sidebarChipClass: 'bg-slate-500/20 text-slate-300',
+};
 
 export const ROLE_LIST: UserRole[] = [
   'Sales',
@@ -110,8 +120,13 @@ export const ROLE_METADATA: Record<UserRole, RoleMetadata> = {
 };
 
 export function getRoleMetadata(role?: string | null): RoleMetadata {
-  if (role && role in ROLE_METADATA) {
-    return ROLE_METADATA[role as UserRole];
+  if (!role) return ROLE_METADATA.Sales;
+  const trimmed = role.trim();
+  if (trimmed.toLowerCase() === 'system') {
+    return SYSTEM_ROLE_METADATA;
+  }
+  if (trimmed in ROLE_METADATA) {
+    return ROLE_METADATA[trimmed as UserRole];
   }
   return ROLE_METADATA.Sales;
 }

@@ -392,11 +392,17 @@ public sealed class ActualVolumeService(
         var oldSnapshot = BuildAuditSnapshot(entity);
         var nowUtc = dateTimeProvider.UtcNow;
 
+        // Tách các dòng cũ khỏi ChangeTracker trước khi xóa trực tiếp bằng ExecuteDeleteAsync
+        // để tránh EF Core phát sinh câu lệnh DELETE lặp lại gây DbUpdateConcurrencyException
+        foreach (var existingItem in entity.Items.ToList())
+        {
+            dbContext.Entry(existingItem).State = EntityState.Detached;
+        }
+        entity.Items.Clear();
+
         await dbContext.ActualVolumeItems
             .Where(x => x.ActualVolumeRecordId == entity.Id)
             .ExecuteDeleteAsync(cancellationToken);
-
-        entity.Items.Clear();
 
         entity.PeriodFrom = request.PeriodFrom;
         entity.PeriodTo = request.PeriodTo;

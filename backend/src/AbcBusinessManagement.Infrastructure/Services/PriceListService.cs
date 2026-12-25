@@ -538,12 +538,18 @@ public sealed class PriceListService(
         var previousStatus = entity.Status;
         var nowUtc = dateTimeProvider.UtcNow;
 
+        // Tách các dòng cũ khỏi ChangeTracker trước khi xóa trực tiếp bằng ExecuteDeleteAsync
+        // để tránh EF Core phát sinh câu lệnh DELETE lặp lại gây DbUpdateConcurrencyException
+        foreach (var existingItem in entity.Items.ToList())
+        {
+            dbContext.Entry(existingItem).State = EntityState.Detached;
+        }
+        entity.Items.Clear();
+
         // Xóa trực tiếp các dòng cũ trong cùng transaction để tránh đụng unique (price_list_id, service_code)
         await dbContext.PriceListItems
             .Where(x => x.PriceListId == entity.Id)
             .ExecuteDeleteAsync(cancellationToken);
-
-        entity.Items.Clear();
 
         entity.Name = trimmedName;
         entity.ScopeType = normalizedScopeType;

@@ -23,6 +23,18 @@ public sealed class ActualVolumesController(IActualVolumeService actualVolumeSer
         return Ok(result);
     }
 
+    [HttpGet("contracts/{contractId:guid}/suggested-services")]
+    [ProducesResponseType(typeof(ContractSuggestedServicesResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetSuggestedServices(
+        Guid contractId,
+        [FromQuery] DateOnly? asOfDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await actualVolumeService.GetSuggestedServicesAsync(contractId, asOfDate, cancellationToken);
+        return Ok(result);
+    }
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(ActualVolumeDetailResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]

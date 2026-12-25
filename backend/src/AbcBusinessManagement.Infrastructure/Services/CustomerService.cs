@@ -13,7 +13,8 @@ namespace AbcBusinessManagement.Infrastructure.Services;
 
 public sealed class CustomerService(
     ApplicationDbContext dbContext,
-    IAuditLogService auditLogService) : ICustomerService
+    IAuditLogService auditLogService,
+    IDateTimeProvider dateTimeProvider) : ICustomerService
 {
     public async Task<IReadOnlyList<CustomerResponse>> GetCustomersAsync(
         bool activeOnly = true,
@@ -78,6 +79,63 @@ public sealed class CustomerService(
         }
 
         return MapCustomer(customer);
+    }
+
+    public async Task<CustomerOverviewResponse> GetOverviewAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        var customer = await dbContext.Customers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+
+        if (customer is null)
+        {
+            throw new DomainException(
+                "CUSTOMER_NOT_FOUND",
+                $"Không tìm thấy khách hàng với mã định danh '{id}'.");
+        }
+
+        var todayVn = dateTimeProvider.TodayVietnam;
+        var expiringBoundary = todayVn.AddDays(30);
+
+        var contracts = await dbContext.Contracts
+            .AsNoTracking()
+            .Where(c => c.CustomerId == id)
+            .Select(c => new { c.Status, c.EffectiveTo, c.ContractValue })
+            .ToListAsync(cancellationToken);
+
+        var priceListStatuses = await dbContext.PriceLists
+            .AsNoTracking()
+            .Where(p => p.CustomerId == id)
+            .Select(p => p.Status)
+            .ToListAsync(cancellationToken);
+
+        var volumeStatuses = await dbContext.ActualVolumeRecords
+            .AsNoTracking()
+            .Where(v => v.CustomerId == id)
+            .Select(v => v.Status)
+            .ToListAsync(cancellationToken);
+
+        var activeContracts = contracts
+            .Where(c => string.Equals(c.Status, ContractStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        return new CustomerOverviewResponse
+        {
+            Customer = MapCustomer(customer),
+            Metrics = new CustomerOverviewMetrics
+            {
+                TotalContracts = contracts.Count,
+                ActiveContracts = activeContracts.Count,
+                ExpiringSoonContracts = activeContracts.Count(c => c.EffectiveTo >= todayVn && c.EffectiveTo <= expiringBoundary),
+                TotalActiveContractValue = activeContracts.Sum(c => c.ContractValue),
+                TotalPriceLists = priceListStatuses.Count,
+                EffectivePriceLists = priceListStatuses.Count(s => string.Equals(s, PriceListStatusConstants.Effective, StringComparison.OrdinalIgnoreCase)),
+                TotalActualVolumeRecords = volumeStatuses.Count,
+                LockedVolumeRecords = volumeStatuses.Count(s => string.Equals(s, ActualVolumeStatusConstants.Locked, StringComparison.OrdinalIgnoreCase))
+            }
+        };
     }
 
     public async Task<CustomerResponse> CreateAsync(

@@ -817,6 +817,136 @@ public sealed class ActualVolumeService(
         return await GetByIdAsync(entity.Id, cancellationToken);
     }
 
+    public async Task<ContractSuggestedServicesResponse> GetSuggestedServicesAsync(
+        Guid contractId,
+        DateOnly? asOfDate = null,
+        CancellationToken cancellationToken = default)
+    {
+        var contract = await dbContext.Contracts
+            .AsNoTracking()
+            .Where(c => c.Id == contractId)
+            .Select(c => new { c.Id, c.ContractCode, c.CustomerId })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (contract is null)
+        {
+            throw new DomainException(
+                "CONTRACT_NOT_FOUND",
+                $"Không tìm thấy hợp đồng với mã định danh '{contractId}'.");
+        }
+
+        var targetDate = asOfDate ?? dateTimeProvider.TodayVietnam;
+
+        var effectivePriceLists = await dbContext.PriceLists
+            .AsNoTracking()
+            .Include(p => p.Items)
+            .Where(p =>
+                p.Status == PriceListStatusConstants.Effective &&
+                p.ValidFrom <= targetDate &&
+                p.ValidTo >= targetDate &&
+                ((p.ScopeType == PriceListScopeTypes.Contract && p.ContractId == contract.Id) ||
+                 (p.ScopeType == PriceListScopeTypes.Customer && p.CustomerId == contract.CustomerId && p.ContractId == null)))
+            .ToListAsync(cancellationToken);
+
+        // Quy tắc ưu tiên phân giải đơn giá theo (ServiceCategory, ServiceCode): Bảng giá Hợp đồng (Contract) > Bảng giá Khách hàng (Customer)
+        var orderedPriceLists = effectivePriceLists
+            .OrderBy(p => string.Equals(p.ScopeType, PriceListScopeTypes.Contract, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenByDescending(p => p.VersionNumber)
+            .ThenByDescending(p => p.ValidFrom)
+            .ThenBy(p => p.PriceListCode, StringComparer.Ordinal)
+            .ToList();
+
+        var resolvedMap = new Dictionary<(string Category, string Code), (int ScopeRank, int SortOrder, SuggestedServiceItemResponse Item)>();
+
+        foreach (var pl in orderedPriceLists)
+        {
+            var isContractScope = string.Equals(pl.ScopeType, PriceListScopeTypes.Contract, StringComparison.OrdinalIgnoreCase);
+            var scopeRank = isContractScope ? 0 : 1;
+            var source = isContractScope ? PriceListScopeTypes.Contract : PriceListScopeTypes.Customer;
+            var sourceLabel = isContractScope ? "Bảng giá hợp đồng" : "Bảng giá khách hàng";
+            var normalizedCategory = pl.ServiceCategory.Trim().ToUpperInvariant();
+
+            foreach (var item in pl.Items.OrderBy(i => i.SortOrder).ThenBy(i => i.ServiceCode, StringComparer.OrdinalIgnoreCase))
+            {
+                var key = (normalizedCategory, item.ServiceCode.Trim().ToUpperInvariant());
+                if (resolvedMap.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                resolvedMap[key] = (
+                    scopeRank,
+                    item.SortOrder,
+                    new SuggestedServiceItemResponse
+                    {
+                        ServiceCode = item.ServiceCode,
+                        ServiceName = item.ServiceName,
+                        ServiceCategory = pl.ServiceCategory,
+                        ServiceCategoryName = ServiceCategories.GetDisplayName(pl.ServiceCategory),
+                        UnitOfMeasure = item.UnitOfMeasure,
+                        UnitDisplayName = UnitOfMeasures.GetDisplayName(item.UnitOfMeasure),
+                        UnitPrice = item.UnitPrice,
+                        VatRate = item.VatRate,
+                        PriceListId = pl.Id,
+                        PriceListCode = pl.PriceListCode,
+                        PriceListItemId = item.Id,
+                        Source = source,
+                        SourceLabel = sourceLabel
+                    });
+            }
+        }
+
+        if (resolvedMap.Count > 0)
+        {
+            var suggested = resolvedMap.Values
+                .OrderBy(x => x.ScopeRank)
+                .ThenBy(x => x.Item.ServiceCategory, StringComparer.Ordinal)
+                .ThenBy(x => x.SortOrder)
+                .ThenBy(x => x.Item.ServiceCode, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.Item)
+                .ToList();
+
+            return new ContractSuggestedServicesResponse
+            {
+                ContractId = contract.Id,
+                ContractCode = contract.ContractCode,
+                CustomerId = contract.CustomerId,
+                AsOfDate = targetDate,
+                HasEffectivePriceList = true,
+                Items = suggested
+            };
+        }
+
+        var fallbackItems = ServiceCatalogDefaults.Items
+            .Select(t => new SuggestedServiceItemResponse
+            {
+                ServiceCode = t.ServiceCode,
+                ServiceName = t.ServiceName,
+                ServiceCategory = t.ServiceCategory,
+                ServiceCategoryName = ServiceCategories.GetDisplayName(t.ServiceCategory),
+                UnitOfMeasure = t.UnitOfMeasure,
+                UnitDisplayName = UnitOfMeasures.GetDisplayName(t.UnitOfMeasure),
+                UnitPrice = null,
+                VatRate = t.DefaultVatRate,
+                PriceListId = null,
+                PriceListCode = null,
+                PriceListItemId = null,
+                Source = "Catalog",
+                SourceLabel = "Danh mục chuẩn"
+            })
+            .ToList();
+
+        return new ContractSuggestedServicesResponse
+        {
+            ContractId = contract.Id,
+            ContractCode = contract.ContractCode,
+            CustomerId = contract.CustomerId,
+            AsOfDate = targetDate,
+            HasEffectivePriceList = false,
+            Items = fallbackItems
+        };
+    }
+
     private async Task<ActualVolumeRecord> LockAndLoadRecordAsync(
         Guid id,
         bool includeItems,

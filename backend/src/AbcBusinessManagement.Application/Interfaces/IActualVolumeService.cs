@@ -13,6 +13,11 @@ public interface IActualVolumeService
         Guid id,
         CancellationToken cancellationToken = default);
 
+    Task<ContractSuggestedServicesResponse> GetSuggestedServicesAsync(
+        Guid contractId,
+        DateOnly? asOfDate = null,
+        CancellationToken cancellationToken = default);
+
     Task<ActualVolumeDetailResponse> CreateAsync(
         CreateActualVolumeRequest request,
         CancellationToken cancellationToken = default);

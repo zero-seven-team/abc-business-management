@@ -60,7 +60,7 @@
 
 | Mã hành động | Nội dung đề ra cuối Sprint 02 | Kết quả thực hiện trong Sprint 03 | Trạng thái |
 | :---: | :--- | :--- | :---: |
-| **AI-S02-01** | Áp dụng Checklist 4 bước mở PR (`pull main`, đúng chiều `base: main`, `Closes #<id>` ở Description, không lẫn file cục bộ). | Toàn bộ chuỗi PR Sprint 03 (`#88` đến `#102`) đều đúng chiều `base: main`, sạch tệp, liên kết đóng đúng Issue tự động và không phát sinh sự cố PR ngược chiều nào. | **Hoàn thành 100%** |
+| **AI-S02-01** | Áp dụng Checklist 4 bước mở PR (`pull main`, đúng chiều `base: main`, `Closes #<id>` ở Description, không lẫn file cục bộ). | Toàn bộ chuỗi PR Sprint 03 (`#88` đến `#103`, `#128`, `#129`) đều đúng chiều `base: main`, sạch tệp, liên kết đóng đúng Issue tự động và không phát sinh sự cố PR ngược chiều nào. | **Hoàn thành 100%** |
 | **AI-S02-02** | Thiết kế sớm kiến trúc Workflow động 2 tầng, `Idempotency-Key` và transaction locking ngay từ Chặng 1. | Đặc tả 5 bảng 2 tầng và 15 mã lỗi RFC 7807 chốt sớm ở `TASK-39` giúp các chặng DB, Engine, API, Frontend và Concurrency Test khớp nối mượt mà không phải đập đi xây lại. | **Hoàn thành 100%** |
 | **AI-S02-03** | Chủ động lập sớm văn bản phạm vi AI Agent (`PB-15`) & GitHub/GitLab trong Sprint 03. | Đã hoàn thiện đề xuất kiến trúc `ABC Ops Copilot` kèm 4 tiêu chí nghiệm thu `AC-31-01..04` ngay từ Chặng 1 và cập nhật đầy đủ tại Chặng 6. | **Hoàn thành 100%** |
 | **AI-S02-04** | Duy trì dọn dữ liệu test trong `finally` và bổ sung Concurrency Tests (`Task.WhenAll`) cho `PB-09` & `PB-10`. | Đã triển khai 4 bài `Task.WhenAll` concurrency tests trên PostgreSQL thật (`WorkflowsAndApprovalsApiTests`) với cơ chế khôi phục quy trình mặc định trong `finally`, đạt **202 / 202 tests xanh** trên CI ngay lần đầu. | **Hoàn thành 100%** |

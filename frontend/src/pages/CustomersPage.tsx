@@ -317,8 +317,11 @@ export const CustomersPage: React.FC = () => {
           <h1 className="text-xl font-semibold leading-snug text-slate-900">
             Khách hàng &amp; Đối tác
           </h1>
-          <span className="font-mono text-xs text-slate-500 tabular-nums">
-            {kpi.total} doanh nghiệp
+          <span className="text-xs text-slate-500">
+            <span className="font-medium text-slate-700 tabular-nums">
+              {kpi.total}
+            </span>{' '}
+            doanh nghiệp
           </span>
         </div>
 
@@ -422,14 +425,14 @@ export const CustomersPage: React.FC = () => {
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
-                    <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">
+                    <th className="py-2.5 pl-3.5 pr-2 whitespace-nowrap">
                       Mã KH
                     </th>
                     <th className="py-2.5 px-2">Doanh nghiệp &amp; Địa chỉ</th>
                     <th className="py-2.5 px-2 whitespace-nowrap">Mã số thuế</th>
-                    <th className="py-2.5 px-2">Đại diện &amp; Liên hệ</th>
+                    <th className="py-2.5 px-2">Người liên hệ</th>
                     <th className="py-2.5 px-2 whitespace-nowrap">Trạng thái</th>
-                    <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
+                    <th className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                       Thao tác
                     </th>
                   </tr>
@@ -442,7 +445,7 @@ export const CustomersPage: React.FC = () => {
                         key={customer.id}
                         className="transition-colors hover:bg-slate-50/90"
                       >
-                        <td className="py-2.5 pl-4 pr-2 font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
+                        <td className="py-2.5 pl-3.5 pr-2 font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setViewingCustomer(customer)}
@@ -452,7 +455,7 @@ export const CustomersPage: React.FC = () => {
                             {customer.customerCode}
                           </button>
                         </td>
-                        <td className="py-2.5 px-2 max-w-[200px] xl:max-w-[250px]">
+                        <td className="py-2.5 px-2 max-w-[175px] xl:max-w-[235px]">
                           <button
                             type="button"
                             onClick={() => setViewingCustomer(customer)}
@@ -473,7 +476,7 @@ export const CustomersPage: React.FC = () => {
                         <td className="py-2.5 px-2 font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
                           {customer.taxCode}
                         </td>
-                        <td className="py-2.5 px-2 max-w-[190px] xl:max-w-[230px]">
+                        <td className="py-2.5 px-2 max-w-[155px] xl:max-w-[215px]">
                           <div
                             className="truncate font-medium text-slate-800"
                             title={`Đầu mối: ${customer.contactPerson || customer.legalRepresentative || '—'}${customer.legalRepresentative && customer.contactPerson && customer.legalRepresentative !== customer.contactPerson ? ` (ĐDPL: ${customer.legalRepresentative})` : ''}`}
@@ -497,7 +500,7 @@ export const CustomersPage: React.FC = () => {
                             {isActive ? 'Đang hoạt động' : 'Tạm ngưng'}
                           </Badge>
                         </td>
-                        <td className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
+                        <td className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
                             <Button
                               variant="ghost"
@@ -506,7 +509,7 @@ export const CustomersPage: React.FC = () => {
                                 navigate(`/contracts?customerId=${customer.id}`)
                               }
                               title="Xem hợp đồng của khách hàng"
-                              className="gap-1 px-2 text-[#1D4ED8] hover:bg-blue-50 hover:text-blue-800"
+                              className="gap-1 px-1.5 text-[#1D4ED8] hover:bg-blue-50 hover:text-blue-800"
                             >
                               <FileText className="h-3.5 w-3.5" />
                               <span>Hợp đồng</span>
@@ -517,10 +520,10 @@ export const CustomersPage: React.FC = () => {
                               size="sm"
                               onClick={() => setViewingCustomer(customer)}
                               title="Xem chi tiết hồ sơ khách hàng"
-                              className="gap-1 px-2"
+                              aria-label={`Xem chi tiết ${customer.customerCode}`}
+                              className="px-1.5"
                             >
                               <Eye className="h-3.5 w-3.5" />
-                              <span>Xem</span>
                             </Button>
 
                             {canManageCustomers && (
@@ -529,7 +532,7 @@ export const CustomersPage: React.FC = () => {
                                   variant="secondary"
                                   size="sm"
                                   onClick={() => openEditModal(customer)}
-                                  className="gap-1 px-2"
+                                  className="gap-1 px-1.5"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
                                   <span>Sửa</span>
@@ -544,7 +547,7 @@ export const CustomersPage: React.FC = () => {
                                     setStatusError(null);
                                   }}
                                   className={cn(
-                                    'gap-1 px-2',
+                                    'gap-1 px-1.5',
                                     isActive
                                       ? 'border-amber-200 text-[#D97706] hover:bg-amber-50 hover:text-[#B45309]'
                                       : 'border-emerald-200 text-[#16A34A] hover:bg-emerald-50 hover:text-[#15803D]'

@@ -104,6 +104,13 @@ export function getOutboxAggregateTypeLabel(
   return OUTBOX_AGGREGATE_TYPE_LABELS[aggregateType] ?? 'Hồ sơ hệ thống';
 }
 
-export function canRetryOutboxEvent(status?: string | null): boolean {
-  return status === 'Failed' || status === 'Pending';
+export function canRetryOutboxEvent(
+  status?: string | null,
+  retryCount?: number
+): boolean {
+  if (status === 'Failed') return true;
+  if (status === 'Pending') {
+    return retryCount === undefined ? true : retryCount > 0;
+  }
+  return false;
 }

@@ -181,6 +181,11 @@ export const AuditLogsPage: React.FC = () => {
   );
   const startItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalItems);
+  const deletedContractIds = new Set(
+    logs
+      .filter((l) => l.entityType === 'Contract' && l.action === 'DELETE')
+      .map((l) => l.entityId)
+  );
   const selectedDiffRows = selectedLog
     ? parseAuditDiffRows(
         selectedLog.oldValuesJson,
@@ -348,23 +353,23 @@ export const AuditLogsPage: React.FC = () => {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
-                      <th className="py-2.5 pl-4 pr-2.5 whitespace-nowrap">
+                      <th className="py-2.5 pl-3.5 pr-2 whitespace-nowrap">
                         Thời điểm
                       </th>
-                      <th className="min-w-[185px] py-2.5 px-2.5 whitespace-nowrap">
+                      <th className="min-w-[144px] py-2.5 px-2 whitespace-nowrap">
                         Người thực hiện &amp; Vai trò
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                      <th className="py-2.5 px-2 whitespace-nowrap">
                         Đối tượng &amp; Mã hồ sơ
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                      <th className="py-2.5 px-2 whitespace-nowrap">
                         Hành động
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                      <th className="py-2.5 px-2 whitespace-nowrap">
                         Trạng thái
                       </th>
-                      <th className="py-2.5 px-2.5">Ghi chú</th>
-                      <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                      <th className="py-2.5 px-2">Ghi chú</th>
+                      <th className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                         Chi tiết
                       </th>
                     </tr>
@@ -377,17 +382,18 @@ export const AuditLogsPage: React.FC = () => {
                       const canLinkToContract =
                         log.entityType === 'Contract' &&
                         Boolean(log.entityId) &&
-                        log.action !== 'DELETE';
+                        log.action !== 'DELETE' &&
+                        !deletedContractIds.has(log.entityId);
 
                       return (
                         <tr
                           key={log.id}
                           className="transition-colors hover:bg-slate-50/90"
                         >
-                          <td className="py-2.5 pl-4 pr-2.5 font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 pl-3.5 pr-2 font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
                             {formatDateTimeVN(log.occurredAt)}
                           </td>
-                          <td className="min-w-[185px] py-2.5 px-2.5">
+                          <td className="min-w-[144px] py-2.5 px-2">
                             <div
                               title={log.actorName}
                               className="font-medium text-slate-900 whitespace-nowrap"
@@ -398,7 +404,7 @@ export const AuditLogsPage: React.FC = () => {
                               {roleMeta.label}
                             </div>
                           </td>
-                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                          <td className="py-2.5 px-2 whitespace-nowrap">
                             {canLinkToContract ? (
                               <Link
                                 to={`/contracts/${log.entityId}`}
@@ -415,7 +421,7 @@ export const AuditLogsPage: React.FC = () => {
                               {getAuditEntityLabel(log.entityType)}
                             </div>
                           </td>
-                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                          <td className="py-2.5 px-2 whitespace-nowrap">
                             <span
                               className={cn(
                                 'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
@@ -425,20 +431,21 @@ export const AuditLogsPage: React.FC = () => {
                               {getAuditActionLabel(log.action)}
                             </span>
                           </td>
-                          <td className="py-2.5 px-2.5 whitespace-nowrap text-slate-600">
+                          <td className="py-2.5 px-2 whitespace-nowrap text-slate-600">
                             {renderStatusTransition(log)}
                           </td>
                           <td
                             title={log.note || undefined}
-                            className="max-w-[200px] truncate py-2.5 px-2.5 text-slate-600"
+                            className="max-w-[156px] xl:max-w-[220px] truncate py-2.5 px-2 text-slate-600"
                           >
                             {log.note || '—'}
                           </td>
-                          <td className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                          <td className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => handleOpenDetail(log)}
+                              className="px-2"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               <span>Xem</span>
@@ -698,7 +705,8 @@ export const AuditLogsPage: React.FC = () => {
               <div>
                 {selectedLog.entityType === 'Contract' &&
                   selectedLog.entityId &&
-                  selectedLog.action !== 'DELETE' && (
+                  selectedLog.action !== 'DELETE' &&
+                  !deletedContractIds.has(selectedLog.entityId) && (
                     <Link
                       to={`/contracts/${selectedLog.entityId}`}
                       onClick={() => setSelectedLog(null)}

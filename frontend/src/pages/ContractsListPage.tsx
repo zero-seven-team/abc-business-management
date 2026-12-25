@@ -321,7 +321,7 @@ export const ContractsListPage: React.FC = () => {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
-                      <th className="py-2.5 pl-4 pr-2.5 whitespace-nowrap">
+                      <th className="py-2.5 pl-3.5 pr-2 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => toggleSort('contractCode')}
@@ -331,10 +331,10 @@ export const ContractsListPage: React.FC = () => {
                           {renderSortIcon('contractCode')}
                         </button>
                       </th>
-                      <th className="py-2.5 px-2.5">
+                      <th className="py-2.5 px-2">
                         Tên hợp đồng &amp; Khách hàng
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                      <th className="py-2.5 px-2 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => toggleSort('effectiveFrom')}
@@ -344,7 +344,7 @@ export const ContractsListPage: React.FC = () => {
                           {renderSortIcon('effectiveFrom')}
                         </button>
                       </th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
+                      <th className="py-2.5 px-2 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => toggleSort('contractValue')}
@@ -354,11 +354,11 @@ export const ContractsListPage: React.FC = () => {
                           {renderSortIcon('contractValue')}
                         </button>
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">Trạng thái</th>
-                      <th className="py-2.5 px-2 text-center whitespace-nowrap">
+                      <th className="py-2.5 px-2 whitespace-nowrap">Trạng thái</th>
+                      <th className="py-2.5 px-1.5 text-center whitespace-nowrap">
                         Tệp
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                      <th className="py-2.5 px-2 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => toggleSort('createdAt')}
@@ -368,7 +368,7 @@ export const ContractsListPage: React.FC = () => {
                           {renderSortIcon('createdAt')}
                         </button>
                       </th>
-                      <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                      <th className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                         Thao tác
                       </th>
                     </tr>
@@ -383,7 +383,7 @@ export const ContractsListPage: React.FC = () => {
                           key={item.id}
                           className="transition-colors hover:bg-slate-50/90"
                         >
-                          <td className="py-2.5 pl-4 pr-2.5 font-mono whitespace-nowrap">
+                          <td className="py-2.5 pl-3.5 pr-2 font-mono whitespace-nowrap">
                             <Link
                               to={`/contracts/${item.id}`}
                               className="font-medium text-[#1D4ED8] hover:underline"
@@ -391,7 +391,7 @@ export const ContractsListPage: React.FC = () => {
                               {item.contractCode}
                             </Link>
                           </td>
-                          <td className="py-2.5 px-2.5 max-w-[220px] xl:max-w-[290px]">
+                          <td className="py-2.5 px-2 max-w-[190px] xl:max-w-[270px]">
                             <Link
                               to={`/contracts/${item.id}`}
                               className="block truncate font-medium text-slate-900 hover:text-[#1D4ED8]"
@@ -409,14 +409,14 @@ export const ContractsListPage: React.FC = () => {
                               — {item.customerName}
                             </div>
                           </td>
-                          <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-600 whitespace-nowrap tabular-nums">
+                          <td className="py-2.5 px-2 font-mono text-[11px] text-slate-600 whitespace-nowrap tabular-nums">
                             {formatDateVN(item.effectiveFrom)} –{' '}
                             {formatDateVN(item.effectiveTo)}
                           </td>
-                          <td className="py-2.5 px-2.5 text-right font-mono font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right font-mono font-medium text-slate-900 tabular-nums whitespace-nowrap">
                             {formatCurrencyVND(item.contractValue)}
                           </td>
-                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                          <td className="py-2.5 px-2 whitespace-nowrap">
                             <Badge variant={getContractBadgeVariant(item.status)}>
                               {getContractStatusLabel(item.status)}
                             </Badge>
@@ -424,7 +424,7 @@ export const ContractsListPage: React.FC = () => {
                               item.status === 'UnderReview') &&
                               item.currentAssigneeName && (
                                 <div
-                                  className="mt-1 max-w-[180px] truncate text-[11px] text-slate-500"
+                                  className="mt-1 max-w-[168px] truncate text-[11px] text-slate-500"
                                   title={`${item.currentStepName ? `${item.currentStepName} — ` : ''}${item.currentAssigneeName}`}
                                   data-testid={`contract-holder-${item.contractCode}`}
                                 >
@@ -438,22 +438,22 @@ export const ContractsListPage: React.FC = () => {
                                 </div>
                               )}
                           </td>
-                          <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                          <td className="py-2.5 px-1.5 text-center whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 tabular-nums">
                               <Paperclip className="h-3 w-3 text-slate-400" strokeWidth={1.65} />
                               {item.attachmentCount}
                             </span>
                           </td>
-                          <td className="py-2.5 px-2.5 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 px-2 font-mono text-[11px] text-slate-500 tabular-nums whitespace-nowrap">
                             {formatDateVN(item.updatedAt || item.createdAt)}
                           </td>
-                          <td className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
+                          <td className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-1">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => navigate(`/contracts/${item.id}`)}
-                                className="px-2"
+                                className="px-1.5"
                               >
                                 <Eye className="h-3.5 w-3.5" />
                                 <span>Xem</span>
@@ -466,7 +466,7 @@ export const ContractsListPage: React.FC = () => {
                                   onClick={() =>
                                     navigate(`/contracts/${item.id}/edit`)
                                   }
-                                  className="px-2"
+                                  className="px-1.5"
                                 >
                                   <Edit3 className="h-3.5 w-3.5" />
                                   <span>Sửa</span>

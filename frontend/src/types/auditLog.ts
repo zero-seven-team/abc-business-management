@@ -166,6 +166,7 @@ const AUDIT_FIELD_LABELS: Record<string, string> = {
   nextAttemptAt: 'Thời điểm thử lại',
   lastError: 'Lỗi ghi nhận gần nhất',
   evaluatedDate: 'Ngày đối soát hiệu lực',
+  isManualTrigger: 'Kích hoạt thủ công',
   triggerMode: 'Phương thức kích hoạt',
   attachmentCount: 'Số tệp đính kèm',
   previousStatus: 'Trạng thái trước',

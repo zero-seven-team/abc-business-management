@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   AlertTriangle,
@@ -6,6 +7,7 @@ import {
   CheckCircle2,
   Edit3,
   Eye,
+  FileText,
   Loader2,
   PauseCircle,
   PlayCircle,
@@ -61,15 +63,26 @@ const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PHONE_PATTERN = /^[0-9+\-\s().]{8,20}$/;
 
 export const CustomersPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { hasRole } = useAuth();
   const canManageCustomers = hasRole('Sales', 'Admin');
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
-  const [searchInput, setSearchInput] = useState('');
+  const [searchInput, setSearchInput] = useState(
+    searchParams.get('search') ?? ''
+  );
   const [statusTab, setStatusTab] = useState<CustomerStatusTab>('ALL');
   const [reloadTick, setReloadTick] = useState(0);
+
+  const urlSearch = searchParams.get('search') ?? '';
+  useEffect(() => {
+    if (urlSearch) {
+      setSearchInput(urlSearch);
+    }
+  }, [urlSearch]);
 
   const [toast, setToast] = useState<{
     variant: 'success' | 'danger';
@@ -430,15 +443,24 @@ export const CustomersPage: React.FC = () => {
                         className="transition-colors hover:bg-slate-50/90"
                       >
                         <td className="py-2.5 pl-4 pr-2 font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
-                          {customer.customerCode}
+                          <button
+                            type="button"
+                            onClick={() => setViewingCustomer(customer)}
+                            className="cursor-pointer font-mono text-xs font-medium text-[#1D4ED8] hover:underline"
+                            title="Xem chi tiết khách hàng"
+                          >
+                            {customer.customerCode}
+                          </button>
                         </td>
                         <td className="py-2.5 px-2 max-w-[200px] xl:max-w-[250px]">
-                          <div
-                            className="truncate font-medium text-slate-900"
+                          <button
+                            type="button"
+                            onClick={() => setViewingCustomer(customer)}
+                            className="block max-w-full cursor-pointer truncate text-left font-medium text-slate-900 hover:text-[#1D4ED8]"
                             title={customer.companyName}
                           >
                             {customer.companyName}
-                          </div>
+                          </button>
                           {customer.address && (
                             <div
                               className="mt-0.5 truncate text-[11px] text-slate-500"
@@ -451,17 +473,13 @@ export const CustomersPage: React.FC = () => {
                         <td className="py-2.5 px-2 font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap">
                           {customer.taxCode}
                         </td>
-                        <td className="py-2.5 px-2 max-w-[165px] xl:max-w-[215px]">
+                        <td className="py-2.5 px-2 max-w-[190px] xl:max-w-[230px]">
                           <div
                             className="truncate font-medium text-slate-800"
-                            title={
-                              customer.legalRepresentative ||
-                              customer.contactPerson ||
-                              undefined
-                            }
+                            title={`Đầu mối: ${customer.contactPerson || customer.legalRepresentative || '—'}${customer.legalRepresentative && customer.contactPerson && customer.legalRepresentative !== customer.contactPerson ? ` (ĐDPL: ${customer.legalRepresentative})` : ''}`}
                           >
-                            {customer.legalRepresentative ||
-                              customer.contactPerson ||
+                            {customer.contactPerson ||
+                              customer.legalRepresentative ||
                               '—'}
                           </div>
                           <div
@@ -481,6 +499,19 @@ export const CustomersPage: React.FC = () => {
                         </td>
                         <td className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                navigate(`/contracts?customerId=${customer.id}`)
+                              }
+                              title="Xem hợp đồng của khách hàng"
+                              className="gap-1 px-2 text-[#1D4ED8] hover:bg-blue-50 hover:text-blue-800"
+                            >
+                              <FileText className="h-3.5 w-3.5" />
+                              <span>Hợp đồng</span>
+                            </Button>
+
                             <Button
                               variant="ghost"
                               size="sm"
@@ -640,30 +671,61 @@ export const CustomersPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-[#E2E8F0] px-6 py-3.5">
-              {canManageCustomers && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="secondary"
                   size="sm"
                   onClick={() => {
-                    const target = viewingCustomer;
+                    const targetId = viewingCustomer.id;
                     setViewingCustomer(null);
-                    openEditModal(target);
+                    navigate(`/contracts?customerId=${targetId}`);
                   }}
                 >
-                  <Edit3 className="h-3.5 w-3.5" />
-                  Chỉnh sửa
+                  <FileText className="h-3.5 w-3.5" />
+                  Xem hợp đồng
                 </Button>
-              )}
-              <Button size="sm" onClick={() => setViewingCustomer(null)}>
-                Đóng
-              </Button>
+                {canManageCustomers && viewingCustomer.status === 'Active' && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const targetId = viewingCustomer.id;
+                      setViewingCustomer(null);
+                      navigate(`/contracts/new?customerId=${targetId}`);
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Tạo hợp đồng
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {canManageCustomers && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      const target = viewingCustomer;
+                      setViewingCustomer(null);
+                      openEditModal(target);
+                    }}
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    Chỉnh sửa
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => setViewingCustomer(null)}>
+                  Đóng
+                </Button>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal Tạo / Sửa khách hàng */}
+      {/* Modal Tạo / Sửa khách hàng (flex-col ghim cố định header & nút Lưu ở 1366x768) */}
       {formOpen && (
         <div
           role="dialog"
@@ -671,8 +733,8 @@ export const CustomersPage: React.FC = () => {
           aria-labelledby="customer-form-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
               <div>
                 <h2
                   id="customer-form-title"
@@ -699,8 +761,9 @@ export const CustomersPage: React.FC = () => {
             <form
               noValidate
               onSubmit={handleSaveCustomer}
-              className="space-y-4 p-6"
+              className="flex min-h-0 flex-1 flex-col"
             >
+              <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
               {formServerError && (
                 <Alert variant="danger">{formServerError}</Alert>
               )}
@@ -897,7 +960,9 @@ export const CustomersPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 border-t border-[#E2E8F0] pt-4">
+              </div>
+
+              <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
                 <Button
                   variant="secondary"
                   disabled={formSaving}

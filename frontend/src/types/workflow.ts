@@ -196,6 +196,72 @@ export interface ApprovalActionResult {
   workflowInstance: WorkflowInstance;
 }
 
+export interface ApprovalProgressStep {
+  stepInstanceId: string;
+  stepOrder: number;
+  stepName: string;
+  requiredRole: UserRole;
+  assigneeUserId: string;
+  assigneeName: string;
+  status: WorkflowStepStatus;
+  decision?: WorkflowDecision | null;
+  comment?: string | null;
+  actedByName?: string | null;
+  actedAt?: string | null;
+  canCurrentUserAct: boolean;
+}
+
+export interface ApprovalRoundSummary {
+  roundNumber: number;
+  workflowInstanceId: string;
+  workflowDefinitionVersion: number;
+  instanceVersion: number;
+  status: WorkflowInstanceStatus;
+  currentStepOrder: number;
+  totalSteps: number;
+  submittedByName: string;
+  submittedAt: string;
+  completedAt?: string | null;
+}
+
+export interface ApprovalRoundDetail extends ApprovalRoundSummary {
+  steps: ApprovalProgressStep[];
+}
+
+export interface DocumentApprovalProgress {
+  documentTypeCode: string;
+  documentId: string;
+  documentCode: string;
+  documentTitle: string;
+  documentStatus: string;
+  hasWorkflow: boolean;
+  totalRounds: number;
+  activeRound?: ApprovalRoundSummary | null;
+  completedSteps: ApprovalProgressStep[];
+  currentStep?: ApprovalProgressStep | null;
+  remainingSteps: ApprovalProgressStep[];
+  rounds: ApprovalRoundDetail[];
+}
+
+export function resolveDocumentActionUrl(
+  documentTypeCode?: string | null,
+  documentId?: string | null
+): string {
+  if (!documentId) return '/contracts';
+  switch ((documentTypeCode ?? '').trim().toUpperCase()) {
+    case 'CONTRACT':
+      return `/contracts/${documentId}`;
+    case 'PRICE_LIST':
+      return `/price-lists/${documentId}`;
+    case 'PAYMENT_STATEMENT':
+      return `/payment-statements/${documentId}`;
+    case 'ADDENDUM':
+      return `/addendums/${documentId}`;
+    default:
+      return `/contracts/${documentId}`;
+  }
+}
+
 export const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   CONTRACT: 'Hợp đồng dịch vụ',
   ADDENDUM: 'Phụ lục hợp đồng',

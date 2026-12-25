@@ -24,6 +24,7 @@ import {
   type ApprovalActionResult,
   type WorkflowDecision,
 } from '@/types/workflow';
+import { formatCurrencyVND } from '@/lib/utils';
 
 export interface ApprovalDecisionModalProps {
   open: boolean;
@@ -34,6 +35,8 @@ export interface ApprovalDecisionModalProps {
   stepName: string;
   documentCode: string;
   documentTitle: string;
+  customerName?: string | null;
+  documentValue?: number | null;
   expectedVersion?: number;
   onClose: () => void;
   onSuccess: (result: ApprovalActionResult) => void;
@@ -49,6 +52,8 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
   stepName,
   documentCode,
   documentTitle,
+  customerName,
+  documentValue,
   expectedVersion,
   onClose,
   onSuccess,
@@ -165,7 +170,7 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
       aria-labelledby="approval-decision-modal-title"
     >
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-3.5">
           <div className="flex items-center gap-2">
             {config.icon}
             <h2
@@ -186,20 +191,40 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col">
-          <div className="space-y-4 px-5 py-4 text-xs">
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
             <div className="rounded-lg border border-slate-200/80 bg-[#F8FAFC] p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded bg-blue-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#1D4ED8]">
                   {documentCode}
                 </span>
-                <span className="font-mono text-[11px] text-slate-500">
-                  Bước {stepOrder} · {stepName}
+                <span className="text-[11px] text-slate-500">
+                  Bước <span className="tabular-nums font-medium">{stepOrder}</span> · {stepName}
                 </span>
               </div>
               <div className="mt-1 font-medium text-slate-900">
                 {documentTitle}
               </div>
+              {(customerName || documentValue != null) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200/70 pt-1.5 text-[11px] text-slate-600">
+                  {customerName && (
+                    <span>
+                      Khách hàng:{' '}
+                      <strong className="font-medium text-slate-800">
+                        {customerName}
+                      </strong>
+                    </span>
+                  )}
+                  {documentValue != null && (
+                    <span>
+                      Giá trị:{' '}
+                      <strong className="font-mono font-medium text-slate-900 tabular-nums">
+                        {formatCurrencyVND(documentValue)}
+                      </strong>
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {config.noticeVariant && (
@@ -246,7 +271,7 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-200/80 bg-[#F8FAFC] px-5 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200/80 bg-[#F8FAFC] px-5 py-3">
             <Button variant="secondary" onClick={onClose} disabled={submitting}>
               Hủy
             </Button>

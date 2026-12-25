@@ -4,7 +4,7 @@ const TOKEN_STORAGE_KEY = 'abc_bm_access_token_v1';
 const USER_STORAGE_KEY = 'abc_bm_current_user_v1';
 const EXPIRES_STORAGE_KEY = 'abc_bm_token_expires_v1';
 
-export type AuthRevocationReason = 'expired' | 'locked';
+export type AuthRevocationReason = 'expired' | 'locked' | 'revoked';
 
 type AuthRevokedListener = (reason: AuthRevocationReason) => void;
 

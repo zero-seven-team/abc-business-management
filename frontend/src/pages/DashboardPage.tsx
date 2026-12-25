@@ -26,9 +26,16 @@ import { useAuth } from '@/context/AuthContext';
 import { getContracts } from '@/services/contractService';
 import { getPendingApprovals } from '@/services/approvalService';
 import { extractProblemDetails } from '@/services/apiClient';
-import { formatCurrencyVND, formatDateVN } from '@/lib/utils';
+import {
+  daysUntilVietnamDate,
+  formatCurrencyVND,
+  formatDateVN,
+} from '@/lib/utils';
 import type { ContractSummary } from '@/types/contract';
-import type { PendingApprovalItem } from '@/types/workflow';
+import {
+  resolveDocumentActionUrl,
+  type PendingApprovalItem,
+} from '@/types/workflow';
 
 const VIETNAMESE_WEEKDAYS = [
   'Chủ Nhật',
@@ -48,13 +55,6 @@ function formatVietnameseCurrentDate(date: Date): string {
   return `${weekday}, ${day} tháng ${month} năm ${year}`;
 }
 
-function daysUntilDate(dateStr: string, now: Date): number {
-  const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return Number.POSITIVE_INFINITY;
-  const diffMs = target.getTime() - now.getTime();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-}
-
 type QuickStatusFilter = 'ALL' | 'Draft' | 'Pending' | 'Active';
 
 const STATUS_FILTER_OPTIONS: { key: QuickStatusFilter; label: string }[] = [
@@ -68,6 +68,7 @@ export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { hasRole } = useAuth();
   const canCreateContract = hasRole('Sales', 'Admin');
+  const isApproverRole = hasRole('Legal', 'Management', 'Admin');
 
   const [rightTab, setRightTab] = useState<'priority' | 'reminders'>('priority');
   const [statusFilter, setStatusFilter] = useState<QuickStatusFilter>('ALL');
@@ -133,6 +134,14 @@ export const DashboardPage: React.FC = () => {
     [contracts]
   );
 
+  const inReviewContracts = useMemo(
+    () =>
+      contracts.filter(
+        (c) => c.status === 'Submitted' || c.status === 'UnderReview'
+      ),
+    [contracts]
+  );
+
   const activeContracts = useMemo(
     () =>
       contracts.filter(
@@ -144,18 +153,12 @@ export const DashboardPage: React.FC = () => {
   const expiringContracts = useMemo(
     () =>
       contracts
+        .filter((c) => c.status === 'Active' || c.status === 'Approved')
         .map((c) => ({
           contract: c,
-          daysLeft: daysUntilDate(c.effectiveTo, currentDate),
+          daysLeft: daysUntilVietnamDate(c.effectiveTo, currentDate),
         }))
-        .filter(
-          (item) =>
-            item.daysLeft >= 0 &&
-            item.daysLeft <= 30 &&
-            item.contract.status !== 'Cancelled' &&
-            item.contract.status !== 'Expired' &&
-            item.contract.status !== 'Rejected'
-        )
+        .filter((item) => item.daysLeft >= 0 && item.daysLeft <= 30)
         .sort((a, b) => a.daysLeft - b.daysLeft),
     [contracts, currentDate]
   );
@@ -179,7 +182,7 @@ export const DashboardPage: React.FC = () => {
         statusLabel: `Bước ${pending.stepOrder}/${pending.totalSteps} · Chờ duyệt`,
         badgeVariant: 'Submitted',
         meta: `${pending.stepName} · ${formatDateVN(pending.submittedAt)}`,
-        to: `/contracts/${pending.documentId}`,
+        to: resolveDocumentActionUrl(pending.documentTypeCode, pending.documentId),
       });
     }
 
@@ -249,25 +252,35 @@ export const DashboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Unified KPI Ledger Strip */}
+      {/* Unified KPI Ledger Strip — cả 4 thẻ đều điều hướng và khớp tổng theo vai trò */}
       <div className="grid grid-cols-2 divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:divide-y-0 sm:divide-x xl:grid-cols-4">
-        <div className="px-5 py-3.5">
-          <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
-            Tổng số hợp đồng
+        <Link
+          to="/contracts"
+          className="group px-5 py-3.5 transition-colors hover:bg-slate-50/90"
+        >
+          <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+            <span>Tổng số hợp đồng</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-[#1D4ED8]" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
               {totalContracts}
             </span>
-            <span className="text-[11px] text-slate-500 whitespace-nowrap">
-              Đang quản lý
+            <span className="text-[11px] text-slate-500 whitespace-nowrap tabular-nums">
+              {inReviewContracts.length > 0
+                ? `Đang duyệt: ${inReviewContracts.length}`
+                : 'Đang quản lý'}
             </span>
           </div>
-        </div>
+        </Link>
 
-        <div className="px-5 py-3.5">
-          <div className="text-xs font-medium text-slate-500 whitespace-nowrap">
-            Bản nháp &amp; cần sửa
+        <Link
+          to="/contracts?status=Draft"
+          className="group px-5 py-3.5 transition-colors hover:bg-slate-50/90"
+        >
+          <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+            <span>Bản nháp &amp; cần sửa</span>
+            <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-[#1D4ED8]" />
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
@@ -277,42 +290,77 @@ export const DashboardPage: React.FC = () => {
               Đang soạn thảo
             </span>
           </div>
-        </div>
+        </Link>
+
+        {isApproverRole || totalPendingApprovals > 0 ? (
+          <Link
+            to="/approvals"
+            data-testid="kpi-pending-approvals-link"
+            className="group border-t border-slate-200/80 px-5 py-3.5 transition-colors hover:bg-slate-50/90 xl:border-t-0"
+          >
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+              <span className="flex items-center gap-1.5">
+                {totalPendingApprovals > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
+                  />
+                )}
+                <span>Chờ tôi duyệt</span>
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-[#1D4ED8]" />
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
+                {totalPendingApprovals}
+              </span>
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                Hồ sơ đến lượt
+              </span>
+            </div>
+          </Link>
+        ) : (
+          <Link
+            to="/contracts?status=Submitted"
+            data-testid="kpi-in-review-contracts-link"
+            className="group border-t border-slate-200/80 px-5 py-3.5 transition-colors hover:bg-slate-50/90 xl:border-t-0"
+          >
+            <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
+              <span className="flex items-center gap-1.5">
+                {inReviewContracts.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
+                  />
+                )}
+                <span>Đang trình duyệt</span>
+              </span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-[#1D4ED8]" />
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-2">
+              <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
+                {inReviewContracts.length}
+              </span>
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                Chờ thẩm định
+              </span>
+            </div>
+          </Link>
+        )}
 
         <Link
-          to="/approvals"
-          data-testid="kpi-pending-approvals-link"
+          to="/contracts?status=Approved"
           className="group border-t border-slate-200/80 px-5 py-3.5 transition-colors hover:bg-slate-50/90 xl:border-t-0"
         >
           <div className="flex items-center justify-between gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
             <span className="flex items-center gap-1.5">
-              {totalPendingApprovals > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]"
-                />
-              )}
-              <span>Chờ tôi duyệt</span>
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#16A34A]"
+              />
+              <span>Đã duyệt &amp; hiệu lực</span>
             </span>
             <ArrowUpRight className="h-3.5 w-3.5 text-slate-400 transition-colors group-hover:text-[#1D4ED8]" />
-          </div>
-          <div className="mt-1.5 flex items-baseline justify-between gap-2">
-            <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
-              {totalPendingApprovals}
-            </span>
-            <span className="text-[11px] text-slate-500 whitespace-nowrap">
-              Hồ sơ đến lượt
-            </span>
-          </div>
-        </Link>
-
-        <div className="border-t border-slate-200/80 px-5 py-3.5 xl:border-t-0">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 whitespace-nowrap">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#16A34A]"
-            />
-            <span>Đã duyệt &amp; hiệu lực</span>
           </div>
           <div className="mt-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[26px] font-semibold leading-tight tracking-tight text-slate-900 tabular-nums">
@@ -322,7 +370,7 @@ export const DashboardPage: React.FC = () => {
               Đang triển khai
             </span>
           </div>
-        </div>
+        </Link>
       </div>
 
       {loadError && (
@@ -390,7 +438,7 @@ export const DashboardPage: React.FC = () => {
                         Tên hợp đồng &amp; Khách hàng
                       </th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                        Giá trị (VND)
+                        Giá trị
                       </th>
                       <th className="py-2.5 px-3 whitespace-nowrap">
                         Trạng thái
@@ -445,7 +493,7 @@ export const DashboardPage: React.FC = () => {
         </Card>
 
         {/* Right Column (4 cols): Priority Action Items & Expiring Contracts */}
-        <Card className="flex flex-col lg:sticky lg:top-6 lg:col-span-4">
+        <Card className="flex flex-col lg:sticky lg:top-20 lg:col-span-4">
           <div className="border-b border-slate-200/80 px-3.5 py-2.5">
             <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200/70 bg-slate-100/80 p-0.5">
               <button

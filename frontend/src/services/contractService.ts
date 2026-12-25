@@ -178,3 +178,10 @@ export async function cloneContract(
   );
   return response.data;
 }
+
+/**
+ * DELETE /api/contracts/{id} — xóa hợp đồng bản nháp chưa từng trình duyệt
+ */
+export async function deleteContractDraft(contractId: string): Promise<void> {
+  await apiClient.delete(`/contracts/${contractId}`);
+}

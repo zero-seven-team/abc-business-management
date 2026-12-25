@@ -25,10 +25,15 @@ import { extractProblemDetails } from '@/services/apiClient';
 import {
   DOCUMENT_TYPE_LABELS,
   getDocumentTypeLabel,
+  resolveDocumentActionUrl,
   type PendingApprovalItem,
   type WorkflowDecision,
 } from '@/types/workflow';
-import { formatCurrencyVND, formatDateTimeVN } from '@/lib/utils';
+import {
+  formatCurrencyVND,
+  formatDateTimeVN,
+  stripEmployeeCodePrefix,
+} from '@/lib/utils';
 
 export const ApprovalsInboxPage: React.FC = () => {
   const navigate = useNavigate();
@@ -108,12 +113,8 @@ export const ApprovalsInboxPage: React.FC = () => {
     }, 5000);
   };
 
-  const resolveDetailPath = (item: PendingApprovalItem): string => {
-    if (item.documentTypeCode === 'CONTRACT') {
-      return `/contracts/${item.documentId}`;
-    }
-    return `/contracts/${item.documentId}`;
-  };
+  const resolveDetailPath = (item: PendingApprovalItem): string =>
+    resolveDocumentActionUrl(item.documentTypeCode, item.documentId);
 
   const startItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalItems);
@@ -128,10 +129,13 @@ export const ApprovalsInboxPage: React.FC = () => {
           </h1>
           {!loading && (
             <span
-              className="font-mono text-xs text-slate-500 tabular-nums whitespace-nowrap"
+              className="text-xs text-slate-500 whitespace-nowrap"
               data-testid="approvals-pending-count"
             >
-              {totalItems} hồ sơ
+              <span className="font-mono font-medium tabular-nums text-slate-700">
+                {totalItems}
+              </span>{' '}
+              hồ sơ
             </span>
           )}
         </div>
@@ -222,20 +226,20 @@ export const ApprovalsInboxPage: React.FC = () => {
               <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
-                    <th className="py-2.5 pl-4 pr-3 whitespace-nowrap">
+                    <th className="py-2.5 pl-4 pr-2 whitespace-nowrap">
                       Mã hồ sơ
                     </th>
-                    <th className="py-2.5 px-3">Tên hồ sơ &amp; Khách hàng</th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">
+                    <th className="py-2.5 px-2">Tên hồ sơ &amp; Khách hàng</th>
+                    <th className="py-2.5 px-2 whitespace-nowrap">
                       Bước hiện tại
                     </th>
-                    <th className="py-2.5 px-3 whitespace-nowrap">
+                    <th className="py-2.5 px-2 whitespace-nowrap">
                       Người gửi &amp; Thời gian
                     </th>
-                    <th className="py-2.5 px-3 text-right whitespace-nowrap">
-                      Giá trị (VND)
+                    <th className="py-2.5 px-2 text-right whitespace-nowrap">
+                      Giá trị
                     </th>
-                    <th className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                    <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
                       Thao tác
                     </th>
                   </tr>
@@ -249,7 +253,7 @@ export const ApprovalsInboxPage: React.FC = () => {
                         data-testid={`pending-approval-row-${item.documentCode}`}
                         className="transition-colors hover:bg-slate-50/90"
                       >
-                        <td className="py-3 pl-4 pr-3 align-top whitespace-nowrap">
+                        <td className="py-3 pl-4 pr-2 align-top whitespace-nowrap">
                           <Link
                             to={detailPath}
                             className="font-mono text-xs font-medium text-[#1D4ED8] hover:underline"
@@ -261,7 +265,7 @@ export const ApprovalsInboxPage: React.FC = () => {
                           </div>
                         </td>
 
-                        <td className="max-w-[280px] py-3 px-3 align-top">
+                        <td className="max-w-[230px] py-3 px-2 align-top">
                           <Link
                             to={detailPath}
                             className="block truncate font-medium text-slate-900 hover:text-[#1D4ED8]"
@@ -270,41 +274,51 @@ export const ApprovalsInboxPage: React.FC = () => {
                             {item.documentTitle}
                           </Link>
                           {item.customerName && (
-                            <div className="mt-0.5 truncate text-[11px] text-slate-500">
+                            <div
+                              className="mt-0.5 truncate text-[11px] text-slate-500"
+                              title={item.customerName}
+                            >
                               {item.customerName}
                             </div>
                           )}
                         </td>
 
-                        <td className="py-3 px-3 align-top whitespace-nowrap">
+                        <td className="max-w-[145px] py-3 px-2 align-top">
                           <Badge variant="Submitted">
                             Bước {item.stepOrder}/{item.totalSteps}
                           </Badge>
-                          <div className="mt-1 text-[11px] text-slate-600">
+                          <div
+                            className="mt-1 text-[11px] leading-snug text-slate-600"
+                            title={item.stepName}
+                          >
                             {item.stepName}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 align-top whitespace-nowrap">
-                          <div className="text-xs text-slate-800">
-                            {item.submittedByName}
+                        <td className="py-3 px-2 align-top whitespace-nowrap">
+                          <div
+                            className="max-w-[145px] truncate text-xs text-slate-800"
+                            title={item.submittedByName}
+                          >
+                            {stripEmployeeCodePrefix(item.submittedByName)}
                           </div>
                           <div className="mt-0.5 font-mono text-[10.5px] text-slate-500 tabular-nums">
                             {formatDateTimeVN(item.submittedAt)}
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 text-right align-top font-mono text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-2 text-right align-top font-mono text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
                           {item.contractValue != null
                             ? formatCurrencyVND(item.contractValue)
                             : '—'}
                         </td>
 
-                        <td className="py-3 pl-3 pr-4 align-top whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="py-3 pl-2 pr-4 align-top whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="secondary"
                               size="sm"
+                              className="px-2"
                               onClick={() => navigate(detailPath)}
                               title="Xem chi tiết hồ sơ"
                             >
@@ -313,7 +327,7 @@ export const ApprovalsInboxPage: React.FC = () => {
                             </Button>
                             <Button
                               size="sm"
-                              className="bg-[#16A34A] hover:bg-emerald-700"
+                              className="bg-[#16A34A] px-2 hover:bg-emerald-700"
                               onClick={() =>
                                 setActiveDecision({
                                   item,
@@ -329,7 +343,7 @@ export const ApprovalsInboxPage: React.FC = () => {
                             <Button
                               variant="secondary"
                               size="sm"
-                              className="border-amber-200 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
+                              className="border-amber-200 px-2 text-amber-700 hover:bg-amber-50 hover:text-amber-800"
                               onClick={() =>
                                 setActiveDecision({
                                   item,
@@ -343,7 +357,7 @@ export const ApprovalsInboxPage: React.FC = () => {
                             <Button
                               variant="secondary"
                               size="sm"
-                              className="border-red-200 text-[#DC2626] hover:bg-red-50 hover:text-red-700"
+                              className="border-red-200 px-2 text-[#DC2626] hover:bg-red-50 hover:text-red-700"
                               onClick={() =>
                                 setActiveDecision({
                                   item,
@@ -411,6 +425,8 @@ export const ApprovalsInboxPage: React.FC = () => {
           stepName={activeDecision.item.stepName}
           documentCode={activeDecision.item.documentCode}
           documentTitle={activeDecision.item.documentTitle}
+          customerName={activeDecision.item.customerName}
+          documentValue={activeDecision.item.contractValue}
           expectedVersion={activeDecision.item.instanceVersion}
           onClose={() => setActiveDecision(null)}
           onConflictReload={() => setReloadTick((prev) => prev + 1)}

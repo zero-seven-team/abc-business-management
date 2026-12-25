@@ -28,17 +28,63 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+async function tryParseBlobProblemDetails(
+  data: unknown
+): Promise<Partial<ProblemDetailsError> | null> {
+  if (typeof Blob === 'undefined' || !(data instanceof Blob)) {
+    return null;
+  }
+
+  const contentType = (data.type || '').toLowerCase();
+  if (
+    contentType &&
+    !contentType.includes('json') &&
+    !contentType.includes('problem') &&
+    !contentType.includes('text')
+  ) {
+    return null;
+  }
+
+  try {
+    const text = await data.text();
+    if (!text.trim().startsWith('{')) {
+      return null;
+    }
+    const parsed = JSON.parse(text) as unknown;
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Partial<ProblemDetailsError>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<Partial<ProblemDetailsError>>) => {
+  async (error: AxiosError<Partial<ProblemDetailsError> | Blob>) => {
+    if (error.response?.data instanceof Blob) {
+      const parsedProblem = await tryParseBlobProblemDetails(
+        error.response.data
+      );
+      if (parsedProblem) {
+        error.response.data = parsedProblem;
+      }
+    }
+
     const status = error.response?.status;
-    const errorCode = error.response?.data?.errorCode;
+    const responseData = error.response?.data;
+    const errorCode =
+      responseData && !(responseData instanceof Blob)
+        ? responseData.errorCode
+        : undefined;
     const requestUrl = error.config?.url ?? '';
     const isLoginRequest = requestUrl.includes('/auth/login');
 
     if (!isLoginRequest && getStoredAccessToken()) {
       if (status === 401) {
-        notifyAuthRevoked('expired');
+        notifyAuthRevoked(
+          errorCode === 'TOKEN_REVOKED' ? 'revoked' : 'expired'
+        );
       } else if (status === 403 && errorCode === 'ACCOUNT_LOCKED') {
         notifyAuthRevoked('locked');
       }
@@ -53,10 +99,14 @@ apiClient.interceptors.response.use(
  */
 export function extractProblemDetails(error: unknown): ProblemDetailsError {
   if (axios.isAxiosError(error)) {
-    const axiosError = error as AxiosError<Partial<ProblemDetailsError>>;
+    const axiosError = error as AxiosError<Partial<ProblemDetailsError> | Blob>;
     const responseData = axiosError.response?.data;
 
-    if (responseData && typeof responseData === 'object') {
+    if (
+      responseData &&
+      typeof responseData === 'object' &&
+      !(responseData instanceof Blob)
+    ) {
       return {
         type: responseData.type,
         title:

@@ -89,6 +89,10 @@ export interface ContractSummary {
   createdAt: string;
   updatedBy?: string | null;
   updatedAt?: string | null;
+  currentStepOrder?: number | null;
+  totalSteps?: number | null;
+  currentStepName?: string | null;
+  currentAssigneeName?: string | null;
 }
 
 /** Response của POST /api/contracts, GET /api/contracts/{id} và PUT /api/contracts/{id} */
@@ -125,7 +129,7 @@ export interface ContractQueryParams {
   status?: string;
   page?: number;
   pageSize?: number;
-  sortBy?: 'createdAt' | 'updatedAt' | 'contractValue' | 'effectiveTo' | 'contractCode';
+  sortBy?: 'createdAt' | 'contractValue' | 'effectiveFrom' | 'contractCode';
   sortDir?: 'asc' | 'desc';
 }
 

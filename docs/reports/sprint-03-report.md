@@ -30,7 +30,7 @@ Sau khi hoàn thiện nền tảng xác thực JWT, phân quyền 6 phòng ban, 
    - Chống race condition bằng giao dịch PostgreSQL + khóa hàng `SELECT id FROM workflow_instances WHERE id = @id FOR UPDATE` + `Version` concurrency token (`409 CONCURRENCY_CONFLICT`), được kiểm chứng bằng 4 kịch bản `Task.WhenAll` trên PostgreSQL thật.
 4. **Chuẩn hóa Hệ thống Thiết kế ERP & Xác nhận Phạm vi AI Agent (`PB-15` — 3 SP)**:
    - Hợp nhất gói nâng cấp giao diện ERP Logistics (`AbcBrandMark`, cặp font `Inter` + `JetBrains Mono`, mật độ bảng gọn `1366×768`, Việt hóa đầy đủ nhãn Audit Log Sprint 03).
-   - Hoàn thiện tài liệu đề xuất kiến trúc `ABC Ops Copilot` (`PB-31`, Sprint 08) và thống nhất phương án quản lý mã nguồn với giảng viên hướng dẫn.
+   - Hoàn thiện tài liệu đề xuất kiến trúc nội bộ `ABC Ops Copilot` (`PB-31`, Sprint 08) và phương án quản lý kho mã nguồn, sẵn sàng xác nhận cùng giảng viên hướng dẫn.
 
 ---
 
@@ -53,9 +53,9 @@ Sau khi hoàn thiện nền tảng xác thực JWT, phân quyền 6 phòng ban, 
 | `TASK-50` | `#82` | `#99` | Frontend `/admin/workflows` (`Step Builder` động), `sprint03Helpers.test.cjs` & hợp nhất gói nâng cấp UI ERP | Trần Ngọc Long (`LONGTRAN2700`) | Chặng 4 | 8h | 8h | **Done** | `WorkflowsAdminPage`, `workflowService`, `workflow.ts`, `AbcBrandMark`, nâng cấp UI toàn hệ thống (24 tệp) |
 | `TASK-51` | `#83` | `#100` | Frontend Gửi duyệt (`SubmitContractModal`), Hộp việc `/approvals`, `ApprovalDecisionModal`, nâng cấp `ContractDetailPage`, `Sidebar`, `Dashboard` | Trần Ngọc Long (`LONGTRAN2700`) | Chặng 4 | 10h | 10h | **Done** | `ApprovalsInboxPage`, `SubmitContractModal`, `ApprovalDecisionModal`, `approvalService`, nâng cấp 6 tệp |
 | `TASK-52` | `#84` | `#102` | Viết Unit Tests, Schema Tests, PostgreSQL Integration Tests & 4 Concurrency Tests (`Task.WhenAll`) — CI xanh 202/202 | Đặng Hữu Phú (`PhuHuuDang`) | Chặng 4 | 10h | 10h | **Done** | `WorkflowDomainConstantsTests`, `Sprint03ErrorHandlingTests`, `WorkflowSchemaTests`, `WorkflowsAndApprovalsApiTests` |
-| `TASK-53` | `#85` | Chặng 5 | Kiểm thử E2E thực tế 5 luồng trên trình duyệt (`1366×768`) với đủ vai trò gồm `BGD-001` & `BGD-002` và lập Báo cáo QA | Đặng Hữu Phú (`PhuHuuDang`) | Chặng 5 | 6h | 6h | **Done** | `docs/testing/test-report-sprint-03.md` |
-| `TASK-54` | `#86` | Chặng 6 | Cập nhật `README.md` (7 tài khoản mẫu, API Workflow/Approvals, 202 tests) & lập Báo cáo Tổng kết Sprint 03 | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 5h | 5h | **Done** | `README.md`, `docs/reports/sprint-03-report.md` |
-| `TASK-55` | `#87` | Chặng 6 | Hoàn thiện xác nhận phạm vi AI Agent (`PB-15`), kịch bản Live Demo & Biên bản Sprint 03 Review/Retrospective | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 4h | 4h | **Done** | `docs/specs/ai-agent-scope-proposal.md`, `docs/reports/sprint-03-review-retrospective.md` |
+| `TASK-53` | `#85` | `#103` | Kiểm thử E2E thực tế 5 luồng trên trình duyệt (`1366×768`) với đủ vai trò gồm `BGD-001` & `BGD-002` và lập Báo cáo QA | Đặng Hữu Phú (`PhuHuuDang`) | Chặng 5 | 6h | 6h | **Done** | `docs/testing/test-report-sprint-03.md` |
+| `TASK-54` | `#86` | `#128` | Cập nhật `README.md` (7 tài khoản mẫu, API Workflow/Approvals, 202 tests) & lập Báo cáo Tổng kết Sprint 03 | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 5h | 5h | **Done** | `README.md`, `docs/reports/sprint-03-report.md` |
+| `TASK-55` | `#87` | `#129` | Hoàn thiện xác nhận phạm vi AI Agent (`PB-15`), kịch bản Live Demo & Biên bản Sprint 03 Review/Retrospective | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 4h | 4h | **Done** | `docs/specs/ai-agent-scope-proposal.md`, `docs/reports/sprint-03-review-retrospective.md` |
 | **Tổng** | **#66..#87** | **18 PRs** | **Toàn bộ 18 công việc của Sprint 03 (`PB-08..10`, `PB-15`)** | **5 thành viên** | **6 Chặng** | **115h** | **115h** | **100% Done** | **Đầy đủ tài liệu, mã nguồn FE/BE/DB, 202 tests CI xanh** |
 
 ---

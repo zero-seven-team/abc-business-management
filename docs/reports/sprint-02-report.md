@@ -51,8 +51,8 @@ Sau khi hoàn thiện nền tảng kiến trúc và luồng tạo hợp đồng 
 | `TASK-33` | `#42` | `#59` | Frontend Khách hàng, Danh sách/Chi tiết/Chỉnh sửa HĐ (`CTR-01`), Nhật ký `/audit-logs`, Dashboard thật & test FE | Trần Ngọc Long (`LONGTRAN2700`) | Chặng 4 | 10h | 10h | **Done** | `CustomersPage`, `ContractsListPage`, `ContractDetailPage`, `EditContractPage`, `AuditLogsPage`, `DashboardPage`, `sprint02Helpers.test.cjs` |
 | `TASK-34` | `#43` | `#62` | Viết Unit Tests & PostgreSQL Integration Tests cho `PB-02..PB-07`, chuẩn hóa `PostgresFixture` (`AI-S01-01`) & CI xanh | Đặng Hữu Phú (`PhuHuuDang`) | Chặng 4 | 10h | 10h | **Done** | 9 file kiểm thử mới/cập nhật trong `tests/backend/` (nâng tổng lên 160 tests, CI xanh) |
 | `TASK-35` | `#44` | `#63` | Kiểm thử E2E toàn bộ luồng Sprint 02 theo 6 vai trò và lập Báo cáo Kết quả Kiểm thử Sprint 02 | Đặng Hữu Phú (`PhuHuuDang`) | Chặng 5 | 6h | 6h | **Done** | `docs/testing/test-report-sprint-02.md` |
-| `TASK-36` | `#45` | Chặng 6 | Cập nhật `README.md` (6 tài khoản mẫu, JWT, `TEST_POSTGRES_CONNECTION`) & lập Báo cáo Tổng kết Sprint 02 | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 5h | 5h | **Done** | `README.md`, `docs/reports/sprint-02-report.md` |
-| `TASK-37` | `#46` | Chặng 6 | Chuẩn bị kịch bản demo trực tiếp & lập Biên bản Sprint 02 Review & Sprint Retrospective | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 4h | 4h | **Done** | `docs/reports/sprint-02-review-retrospective.md` |
+| `TASK-36` | `#45` | `#64` | Cập nhật `README.md` (6 tài khoản mẫu, JWT, `TEST_POSTGRES_CONNECTION`) & lập Báo cáo Tổng kết Sprint 02 | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 5h | 5h | **Done** | `README.md`, `docs/reports/sprint-02-report.md` |
+| `TASK-37` | `#46` | `#65` | Chuẩn bị kịch bản demo trực tiếp & lập Biên bản Sprint 02 Review & Sprint Retrospective | Nguyễn Khả Như (`KN12345N`) | Chặng 6 | 4h | 4h | **Done** | `docs/reports/sprint-02-review-retrospective.md` |
 | **Tổng** | **#23..#46** | **18 PRs** | **Toàn bộ 18 công việc của Sprint 02 (`PB-02` .. `PB-07`)** | **5 thành viên** | **6 Chặng** | **116h** | **116h** | **100% Done** | **Đầy đủ tài liệu, mã nguồn FE/BE/DB, 160 tests CI xanh** |
 
 ---
@@ -112,7 +112,7 @@ Sau khi hoàn thiện nền tảng kiến trúc và luồng tạo hợp đồng 
    - Dịch vụ `AuditLogService` bất biến (append-only) cùng bộ RESTful APIs hoàn chỉnh cho Xác thực, Quản trị Người dùng, Khách hàng, Hợp đồng (tìm kiếm/phân trang/chỉnh sửa `CTR-01`/tải & xóa tệp) và Tra cứu Nhật ký (`TASK-25, 29, 30, 31`).
 
 3. **Giao diện Web Frontend (`frontend/`)**:
-   - Triển khai đầy đủ 6 màn hình mới (`/login`, `/admin/users`, `/customers`, `/contracts`, `/contracts/:id`, `/contracts/:id/edit`, `/audit-logs`), nâng cấp Trang chủ (`/`) dùng dữ liệu thật từ API và `Sidebar`/`Header` phân quyền động cho 6 vai trò phòng ban (`TASK-32, 33`).
+   - Triển khai đầy đủ 7 màn hình mới (`/login`, `/admin/users`, `/customers`, `/contracts`, `/contracts/:id`, `/contracts/:id/edit`, `/audit-logs`), nâng cấp Trang chủ (`/`) dùng dữ liệu thật từ API và `Sidebar`/`Header` phân quyền động cho 6 vai trò phòng ban (`TASK-32, 33`).
    - Tuân thủ 100% chuẩn UI/UX: ngôn ngữ nghiệp vụ tiếng Việt tự nhiên, tối ưu hiển thị zoom 100%, lưu tạm `sessionStorage` + hộp thoại xác nhận khi hủy trên mọi biểu mẫu.
 
 4. **Kiểm thử Tự động, E2E & Tài liệu Hướng dẫn (`tests/`, `docs/testing/`, `README.md`)**:

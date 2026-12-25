@@ -8,7 +8,7 @@
 | **Mã công việc (Task)** | `TASK-57` — Phân tích nghiệp vụ và chốt Đặc tả & API Contract Sprint 04 |
 | **Liên kết GitHub Issues** | Issues `#104` (`PB-11`), `#105` (`PB-12`), `#106` (`PB-13`), `#107` (`PB-14`), `#108` (`PB-27`), Issue `#110` (`TASK-57`) |
 | **Người phụ trách phân tích** | Nguyễn Khả Như (`KN12345N`) — Phân tích Nghiệp vụ (BA) |
-| **Phiên bản tài liệu** | `v1.0` |
+| **Phiên bản tài liệu** | `v1.1` *(cập nhật đồng bộ `document_code_sequences`, `instanceVersion` và mã lỗi gia cố bảo mật Sprint 04)* |
 | **Trạng thái** | Đã chốt (Baseline cho Thiết kế CSDL, Outbox/Lifecycle Workers, Backend API, Frontend UI và Kiểm thử Sprint 04) |
 | **Tài liệu nền tảng** | `docs/requirements/QTKD_DATH.pdf` (Mục 1, 4.2, 4.7, 4.9, 5.1, 5.5), `docs/specs/sprint-03-spec.md` |
 
@@ -173,7 +173,21 @@ Tên Migration EF Core: **`AddSprint04OutboxAndNotifications`** (hỗ trợ đ�
 - `ux_notifications_dedup_key`: `UNIQUE (dedup_key)`
 - `ix_notifications_recipient_read_created`: Index trên `(recipient_user_id, is_read, created_at DESC)`
 
-### 5.3. Cấu hình Tác vụ Nền (`BackgroundWorkersOptions`)
+### 5.3. Bảng `document_code_sequences` & Gia cố Lược đồ Sprint 04
+Để ngăn việc tái sử dụng mã hợp đồng cũ sau khi xóa bản nháp (`DELETE /api/contracts/{id}` — `CTR-06`) làm sai lệch truy vết `audit_logs`, đồng thời dùng chung cho cấp mã `BG-YYYY-NNN` (Bảng giá), `BTT-YYYY-NNN` (Bảng thanh toán) và `PL-YYYY-NNN` (Phụ lục) ở Sprint 05–08, Migration Sprint 04 bổ sung bảng `document_code_sequences`:
+
+| Cột CSDL | Thuộc tính C# | Kiểu PostgreSQL | Bắt buộc | Ràng buộc & Ghi chú |
+| :--- | :--- | :--- | :---: | :--- |
+| `document_type_code` | `DocumentTypeCode` | `VARCHAR(50)` | Có | Khóa chính kép `(document_type_code, year)` |
+| `year` | `Year` | `INTEGER` | Có | `CHECK (year >= 2000 AND year <= 2999)` |
+| `last_number` | `LastNumber` | `INTEGER` | Có | Mặc định `0`; `CHECK (last_number >= 0)`; cấp số nguyên tử qua `INSERT ... ON CONFLICT DO UPDATE SET last_number = last_number + 1 RETURNING last_number` |
+| `updated_at` | `UpdatedAt` | `TIMESTAMPTZ` | Có | Thời điểm UTC cập nhật gần nhất |
+
+Ngoài ra, Migration đồng thời:
+- Nới rộng 8 cột lưu định dạng `ActorDisplay` (`contracts.created_by`, `contracts.updated_by`, `contract_attachments.uploaded_by`, `workflow_definitions.created_by`, `audit_logs.actor_name`, `workflow_instances.submitted_by_name`, `workflow_step_instances.assignee_name`, `workflow_step_instances.acted_by_name`) lên `VARCHAR(200)`.
+- Bổ sung 2 chỉ mục trên bảng `contracts` là `ix_contracts_status_effective_dates (status, effective_from, effective_to)` (tối ưu Job `PB-12`) và `ix_contracts_created_at (created_at DESC)`.
+
+### 5.4. Cấu hình Tác vụ Nền (`BackgroundWorkersOptions`)
 Trong `appsettings.json` (môi trường `Development` / `Production`):
 ```json
 "BackgroundWorkers": {
@@ -254,6 +268,7 @@ Trong `appsettings.json` (môi trường `Development` / `Production`):
         "roundNumber": 2,
         "workflowInstanceId": "uuid",
         "workflowDefinitionVersion": 1,
+        "instanceVersion": 2,
         "status": "InProgress",
         "currentStepOrder": 2,
         "totalSteps": 2,
@@ -397,7 +412,7 @@ Trong `appsettings.json` (môi trường `Development` / `Production`):
 
 ---
 
-## 8. Danh mục Mã lỗi Chuẩn hóa RFC 7807 (`ProblemDetails`) Bổ sung Sprint 04
+## 8. Danh mục Mã lỗi Chuẩn hóa RFC 7807 (`ProblemDetails`) Bổ sung & Gia cố Sprint 04
 
 | HTTP Status | `errorCode` | Ngữ cảnh phát sinh | Quy tắc liên quan |
 | :---: | :--- | :--- | :---: |
@@ -405,6 +420,13 @@ Trong `appsettings.json` (môi trường `Development` / `Production`):
 | `404` | `NOTIFICATION_NOT_FOUND` | Không tìm thấy thông báo hoặc thông báo thuộc về người dùng khác (chống IDOR) | `PB-27` |
 | `404` | `OUTBOX_EVENT_NOT_FOUND` | Không tìm thấy bản ghi sự kiện trong bảng `outbox_events` | `PB-14` |
 | `422` | `OUTBOX_EVENT_RETRY_FORBIDDEN` | Cố kích hoạt thử gửi lại sự kiện đã `Processed` hoặc đang `Processing` | `PB-14` |
+| `404` | `DOCUMENT_NOT_FOUND` | Không tìm thấy hồ sơ chứng từ khi truy vấn tiến độ đa chứng từ | `PB-11` |
+| `401` | `TOKEN_REVOKED` | Phiên JWT bị thu hồi tức thì do tài khoản đổi vai trò hoặc đặt lại mật khẩu | Bảo mật Sprint 04 |
+| `422` | `ADMIN_ROLE_CHANGE_FORBIDDEN` | Chặn Quản trị viên tự hạ vai trò chính mình hoặc hạ vai trò Admin hoạt động cuối cùng | Bảo mật Sprint 04 |
+| `422` | `LAST_ADMIN_LOCK_FORBIDDEN` | Chặn khóa tài khoản Quản trị viên hoạt động cuối cùng trong hệ thống | Bảo mật Sprint 04 |
+| `422` | `WORKFLOW_DEFINITION_IMMUTABLE` | Chặn chỉnh sửa trực tiếp phiên bản quy trình đang `Active` hoặc đã phát sinh hồ sơ trình duyệt | `PB-08` |
+| `422` | `WORKFLOW_NOT_REQUIRED` | Loại hồ sơ không cấu hình yêu cầu quy trình phê duyệt | `PB-08` |
+| `400` | `INVALID_ATTACHMENT` | Tệp đính kèm sai định dạng, giả mạo chữ ký (magic bytes) hoặc vượt giới hạn dung lượng/số lượng | `CTR-02`, Bảo mật |
 
 ---
 

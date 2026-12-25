@@ -20,7 +20,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres_password
@@ -59,8 +59,9 @@ jobs:
           TEST_POSTGRES_CONNECTION: "Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres_password"
         run: |
           if [ -d "tests" ] && [ -n "$(find tests -name '*.csproj' -print -quit)" ]; then
-            for proj in $(find tests -name '*.csproj'); do
-              dotnet test "$proj" --configuration Release --logger "trx;LogFileName=test-results.trx"
+            for proj in $(find tests -name '*.csproj' | sort); do
+              proj_name=$(basename "$proj" .csproj)
+              dotnet test "$proj" --configuration Release --no-build --logger "trx;LogFileName=${proj_name}.trx"
             done
           else
             echo "No test projects found in tests/ directory yet. Skipping test execution."

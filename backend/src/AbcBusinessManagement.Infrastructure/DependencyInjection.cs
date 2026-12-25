@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentTypeService, DocumentTypeService>();
         services.AddScoped<IWorkflowDefinitionService, WorkflowDefinitionService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IOutboxAdminService, OutboxAdminService>();
 
         return services;
     }

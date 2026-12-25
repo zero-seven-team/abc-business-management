@@ -37,6 +37,12 @@ public sealed class OutboxProcessor(
         var maxDelay = Math.Max(baseDelay, options.OutboxMaxRetryDelaySeconds);
         var nowUtc = dateTimeProvider.UtcNow;
 
+        // Cắt độ chính xác về mili-giây để so sánh quyền sở hữu lease ổn định sau khi đọc lại từ PostgreSQL timestamptz
+        var rawLeaseUntil = nowUtc.AddSeconds(leaseSeconds);
+        var leaseUntil = new DateTime(
+            rawLeaseUntil.Ticks - (rawLeaseUntil.Ticks % TimeSpan.TicksPerMillisecond),
+            DateTimeKind.Utc);
+
         List<OutboxEvent> claimedEvents;
         await using (var claimTx = await dbContext.Database.BeginTransactionAsync(cancellationToken))
         {
@@ -63,7 +69,6 @@ public sealed class OutboxProcessor(
                 };
             }
 
-            var leaseUntil = nowUtc.AddSeconds(leaseSeconds);
             foreach (var ev in claimedEvents)
             {
                 ev.Status = OutboxEventStatuses.Processing;
@@ -87,28 +92,46 @@ public sealed class OutboxProcessor(
             var outboxEvent = await dbContext.OutboxEvents
                 .FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
 
-            if (outboxEvent is null ||
-                !string.Equals(outboxEvent.Status, OutboxEventStatuses.Processing, StringComparison.OrdinalIgnoreCase))
+            if (!OwnsActiveLease(outboxEvent, leaseUntil))
             {
                 continue;
             }
 
             var matchingHandlers = handlers
-                .Where(h => h.SupportedEventTypes.Contains(outboxEvent.EventType, StringComparer.OrdinalIgnoreCase))
+                .Where(h => h.SupportedEventTypes.Contains(outboxEvent!.EventType, StringComparer.OrdinalIgnoreCase))
                 .ToList();
 
             try
             {
+                if (matchingHandlers.Count == 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Không tìm thấy trình xử lý (IOutboxEventHandler) nào đăng ký cho loại sự kiện '{outboxEvent!.EventType}'.");
+                }
+
                 foreach (var handler in matchingHandlers)
                 {
-                    await handler.HandleAsync(outboxEvent, cancellationToken);
+                    await handler.HandleAsync(outboxEvent!, cancellationToken);
+                }
+
+                // Kiểm tra lại quyền sở hữu lease trước khi chốt Processed để tránh stale worker ghi đè
+                dbContext.ChangeTracker.Clear();
+                var eventToComplete = await dbContext.OutboxEvents
+                    .FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
+
+                if (!OwnsActiveLease(eventToComplete, leaseUntil))
+                {
+                    logger.LogWarning(
+                        "Skipped completing outbox event {EventId} because its lease was reclaimed by another worker",
+                        eventId);
+                    continue;
                 }
 
                 var completedAt = dateTimeProvider.UtcNow;
-                outboxEvent.Status = OutboxEventStatuses.Processed;
-                outboxEvent.ProcessedAt = completedAt;
-                outboxEvent.LockedUntil = null;
-                outboxEvent.LastError = null;
+                eventToComplete!.Status = OutboxEventStatuses.Processed;
+                eventToComplete.ProcessedAt = completedAt;
+                eventToComplete.LockedUntil = null;
+                eventToComplete.LastError = null;
 
                 await dbContext.SaveChangesAsync(cancellationToken);
                 processedCount++;
@@ -118,7 +141,7 @@ public sealed class OutboxProcessor(
                 logger.LogWarning(
                     ex,
                     "Failed processing outbox event {EventId} ({EventType}), retry {Retry}/{MaxRetries}",
-                    outboxEvent.Id,
+                    outboxEvent!.Id,
                     outboxEvent.EventType,
                     outboxEvent.RetryCount + 1,
                     outboxEvent.MaxRetries);
@@ -129,13 +152,17 @@ public sealed class OutboxProcessor(
                 var failedEvent = await dbContext.OutboxEvents
                     .FirstOrDefaultAsync(x => x.Id == eventId, cancellationToken);
 
-                if (failedEvent is null)
+                // Chỉ cập nhật thất bại nếu sự kiện vẫn thuộc lease hiện tại (tránh ghi đè sự kiện đã Processed bởi worker khác)
+                if (!OwnsActiveLease(failedEvent, leaseUntil))
                 {
+                    logger.LogWarning(
+                        "Skipped failing outbox event {EventId} because its status/lease already changed",
+                        eventId);
                     continue;
                 }
 
                 var failureNow = dateTimeProvider.UtcNow;
-                failedEvent.RetryCount += 1;
+                failedEvent!.RetryCount += 1;
                 failedEvent.LockedUntil = null;
                 failedEvent.LastError = TruncateError(ex.Message);
 
@@ -170,6 +197,12 @@ public sealed class OutboxProcessor(
             ExecutedAtUtc = dateTimeProvider.UtcNow
         };
     }
+
+    private static bool OwnsActiveLease(OutboxEvent? ev, DateTime expectedLeaseUntil) =>
+        ev is not null &&
+        string.Equals(ev.Status, OutboxEventStatuses.Processing, StringComparison.OrdinalIgnoreCase) &&
+        ev.LockedUntil.HasValue &&
+        Math.Abs((ev.LockedUntil.Value - expectedLeaseUntil).TotalMilliseconds) < 2;
 
     private static string TruncateError(string? message)
     {

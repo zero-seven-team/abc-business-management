@@ -16,7 +16,7 @@ public sealed class ContractsController(
     IContractService contractService,
     IContractAttachmentService contractAttachmentService) : ControllerBase
 {
-    private const long MaxMultipartRequestSizeBytes = 100L * 1024L * 1024L;
+    private const long MaxMultipartRequestSizeBytes = 210L * 1024L * 1024L;
 
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<ContractSummaryResponse>), StatusCodes.Status200OK)]

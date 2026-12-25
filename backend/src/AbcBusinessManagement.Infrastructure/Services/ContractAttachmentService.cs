@@ -18,6 +18,7 @@ public sealed class ContractAttachmentService(
     ApplicationDbContext dbContext,
     ICurrentUserService currentUserService,
     IAuditLogService auditLogService,
+    IDateTimeProvider dateTimeProvider,
     IOptions<FileStorageOptions> fileStorageOptions,
     IHostEnvironment hostEnvironment,
     ILogger<ContractAttachmentService> logger) : IContractAttachmentService
@@ -76,6 +77,7 @@ public sealed class ContractAttachmentService(
 
         var options = fileStorageOptions.Value;
         var maxFiles = options.MaxFilesPerRequest > 0 ? options.MaxFilesPerRequest : 10;
+        var maxPerContract = options.MaxAttachmentsPerContract > 0 ? options.MaxAttachmentsPerContract : 20;
         var maxFileSizeBytes = options.MaxFileSizeBytes > 0
             ? options.MaxFileSizeBytes
             : AuditConstants.MaxAttachmentSizeBytes;
@@ -85,6 +87,16 @@ public sealed class ContractAttachmentService(
             throw new DomainException(
                 "INVALID_ATTACHMENT",
                 $"Mỗi lần tải lên chỉ được phép tối đa {maxFiles} tệp đính kèm.");
+        }
+
+        var existingCount = await dbContext.ContractAttachments
+            .CountAsync(x => x.ContractId == contractId, cancellationToken);
+
+        if (existingCount + files.Count > maxPerContract)
+        {
+            throw new DomainException(
+                "INVALID_ATTACHMENT",
+                $"Mỗi hợp đồng chỉ được đính kèm tối đa {maxPerContract} tệp (hiện đã có {existingCount} tệp).");
         }
 
         var validationErrors = new List<string>();
@@ -150,7 +162,7 @@ public sealed class ContractAttachmentService(
         var physicalFolder = Path.Combine(uploadRoot, contractId.ToString("D"));
         Directory.CreateDirectory(physicalFolder);
 
-        var uploadedAt = DateTime.UtcNow;
+        var uploadedAt = dateTimeProvider.UtcNow;
         var uploadedBy = currentUserService.ActorDisplay;
         var entities = new List<ContractAttachment>(validatedItems.Count);
         var savedPhysicalPaths = new List<string>(validatedItems.Count);
@@ -159,7 +171,8 @@ public sealed class ContractAttachmentService(
         {
             foreach (var (item, sanitizedFileName, contentType) in validatedItems)
             {
-                var storedFileName = $"{Guid.NewGuid():N}_{sanitizedFileName}";
+                var safeExtension = Path.GetExtension(sanitizedFileName).ToLowerInvariant();
+                var storedFileName = $"{Guid.NewGuid():N}{safeExtension}";
                 var storedRelativePath = $"{relativeFolder}/{storedFileName}";
                 var physicalPath = ResolvePhysicalPath(uploadRoot, storedRelativePath);
 
@@ -469,7 +482,10 @@ public sealed class ContractAttachmentService(
             return string.Empty;
         }
 
-        var fileName = Path.GetFileName(rawFileName.Trim());
+        // Chuẩn hóa cả dấu phân cách Windows (\) trước khi lấy tên tệp để an toàn trên cả Linux lẫn Windows
+        var normalizedSeparators = rawFileName.Trim().Replace('\\', '/');
+        var fileName = Path.GetFileName(normalizedSeparators);
+        fileName = fileName.Replace('\\', '_').Replace('/', '_');
         foreach (var invalidChar in Path.GetInvalidFileNameChars())
         {
             fileName = fileName.Replace(invalidChar, '_');

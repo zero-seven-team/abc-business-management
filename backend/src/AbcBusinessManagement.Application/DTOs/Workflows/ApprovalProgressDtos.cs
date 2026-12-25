@@ -21,6 +21,7 @@ public sealed class ApprovalRoundSummaryResponse
     public int RoundNumber { get; init; }
     public Guid WorkflowInstanceId { get; init; }
     public int WorkflowDefinitionVersion { get; init; }
+    public int InstanceVersion { get; init; }
     public string Status { get; init; } = string.Empty;
     public int CurrentStepOrder { get; init; }
     public int TotalSteps { get; init; }
@@ -34,6 +35,7 @@ public sealed class ApprovalRoundDetailResponse
     public int RoundNumber { get; init; }
     public Guid WorkflowInstanceId { get; init; }
     public int WorkflowDefinitionVersion { get; init; }
+    public int InstanceVersion { get; init; }
     public string Status { get; init; } = string.Empty;
     public int CurrentStepOrder { get; init; }
     public int TotalSteps { get; init; }

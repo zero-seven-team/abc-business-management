@@ -50,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<IContractAttachmentService, ContractAttachmentService>();
         services.AddScoped<IWorkflowEngineService, WorkflowEngineService>();
         services.AddScoped<IDocumentApprovalHandler, ContractDocumentApprovalHandler>();
+        services.AddScoped<IDocumentApprovalHandler, PriceListDocumentApprovalHandler>();
+        services.AddScoped<IPriceListService, PriceListService>();
         services.AddScoped<IDocumentTypeService, DocumentTypeService>();
         services.AddScoped<IWorkflowDefinitionService, WorkflowDefinitionService>();
         services.AddScoped<INotificationService, NotificationService>();

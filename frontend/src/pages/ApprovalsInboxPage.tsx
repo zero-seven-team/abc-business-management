@@ -174,7 +174,7 @@ export const ApprovalsInboxPage: React.FC = () => {
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Tìm mã hồ sơ, tên hợp đồng, người gửi..."
+              placeholder="Tìm mã hoặc tên hồ sơ, người gửi..."
               className="h-9 pl-9 text-xs"
             />
           </div>
@@ -237,7 +237,7 @@ export const ApprovalsInboxPage: React.FC = () => {
                       Người gửi &amp; Thời gian
                     </th>
                     <th className="py-2.5 px-2 text-right whitespace-nowrap">
-                      Giá trị
+                      Giá trị / Quy mô
                     </th>
                     <th className="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
                       Thao tác
@@ -307,10 +307,18 @@ export const ApprovalsInboxPage: React.FC = () => {
                           </div>
                         </td>
 
-                        <td className="py-3 px-2 text-right align-top font-mono text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
-                          {item.contractValue != null
-                            ? formatCurrencyVND(item.contractValue)
-                            : '—'}
+                        <td className="py-3 px-2 text-right align-top text-xs font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                          {item.contractValue != null ? (
+                            <span className="font-mono">
+                              {formatCurrencyVND(item.contractValue)}
+                            </span>
+                          ) : item.valueSummaryLabel ? (
+                            <span className="text-slate-700">
+                              {item.valueSummaryLabel}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
                         </td>
 
                         <td className="py-3 pl-2 pr-4 align-top whitespace-nowrap">
@@ -423,10 +431,12 @@ export const ApprovalsInboxPage: React.FC = () => {
           stepInstanceId={activeDecision.item.stepInstanceId}
           stepOrder={activeDecision.item.stepOrder}
           stepName={activeDecision.item.stepName}
+          documentTypeCode={activeDecision.item.documentTypeCode}
           documentCode={activeDecision.item.documentCode}
           documentTitle={activeDecision.item.documentTitle}
           customerName={activeDecision.item.customerName}
           documentValue={activeDecision.item.contractValue}
+          valueSummaryLabel={activeDecision.item.valueSummaryLabel}
           expectedVersion={activeDecision.item.instanceVersion}
           onClose={() => setActiveDecision(null)}
           onConflictReload={() => setReloadTick((prev) => prev + 1)}

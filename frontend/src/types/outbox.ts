@@ -76,11 +76,18 @@ export const OUTBOX_EVENT_TYPE_LABELS: Record<string, string> = {
   'workflow.revision_requested': 'Yêu cầu chỉnh sửa hồ sơ',
   'contract.activated': 'Hợp đồng tự động có hiệu lực',
   'contract.expired': 'Hợp đồng tự động hết hiệu lực',
+  'actual_volume.unlocked': 'Mở khóa kỳ sản lượng thực tế',
+  'price_list.activated': 'Bảng giá tự động có hiệu lực',
+  'price_list.expired': 'Bảng giá tự động hết hiệu lực',
+  'contract.expiring_soon': 'Cảnh báo hợp đồng sắp hết hạn',
+  'price_list.expiring_soon': 'Cảnh báo bảng giá sắp hết hạn',
 };
 
 export const OUTBOX_AGGREGATE_TYPE_LABELS: Record<string, string> = {
   WorkflowInstance: 'Phiên phê duyệt',
   Contract: 'Hợp đồng',
+  PriceList: 'Bảng giá dịch vụ',
+  ActualVolumeRecord: 'Sản lượng thực tế',
 };
 
 export function getOutboxStatusLabel(status?: string | null): string {

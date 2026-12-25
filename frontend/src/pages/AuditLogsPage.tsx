@@ -48,23 +48,29 @@ function getActionBadgeStyle(action: string): string {
     case 'APPROVE':
     case 'ACTIVATE':
     case 'AUTO_ACTIVATE':
+    case 'LOCK_PERIOD':
       return 'bg-emerald-50 text-emerald-800';
     case 'UPDATE':
     case 'CLONE':
+    case 'CREATE_VERSION':
       return 'bg-blue-50 text-blue-700';
     case 'UPLOAD_ATTACHMENT':
     case 'APPROVE_STEP':
     case 'RETRY_OUTBOX':
+    case 'RECONCILE':
       return 'bg-sky-50 text-sky-800';
     case 'DELETE':
     case 'DELETE_ATTACHMENT':
     case 'REJECT':
       return 'bg-red-50 text-red-700';
     case 'REQUEST_REVISION':
+    case 'UNLOCK_PERIOD':
       return 'bg-rose-50 text-rose-700';
     case 'STATUS_CHANGE':
     case 'SUBMIT':
     case 'AUTO_EXPIRE':
+    case 'REOPEN_DRAFT':
+    case 'SUPERSEDE':
       return 'bg-amber-50 text-amber-800';
     case 'LOGIN':
       return 'bg-violet-50 text-violet-800';
@@ -181,11 +187,22 @@ export const AuditLogsPage: React.FC = () => {
   );
   const startItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalItems);
-  const deletedContractIds = new Set(
+  const deletedEntityKeys = new Set(
     logs
-      .filter((l) => l.entityType === 'Contract' && l.action === 'DELETE')
-      .map((l) => l.entityId)
+      .filter((l) => l.action === 'DELETE')
+      .map((l) => `${l.entityType}:${l.entityId}`)
   );
+
+  const resolveAuditEntityPath = (log: AuditLogItem): string | null => {
+    if (!log.entityId || log.action === 'DELETE') return null;
+    if (deletedEntityKeys.has(`${log.entityType}:${log.entityId}`)) return null;
+    if (log.entityType === 'Contract') return `/contracts/${log.entityId}`;
+    if (log.entityType === 'PriceList') return `/price-lists/${log.entityId}`;
+    if (log.entityType === 'ActualVolume') {
+      return `/actual-volumes/${log.entityId}`;
+    }
+    return null;
+  };
   const selectedDiffRows = selectedLog
     ? parseAuditDiffRows(
         selectedLog.oldValuesJson,
@@ -379,11 +396,7 @@ export const AuditLogsPage: React.FC = () => {
                       const roleMeta = getRoleMetadata(log.actorRole);
                       const cleanActorName =
                         stripEmployeeCodePrefix(log.actorName) || log.actorName;
-                      const canLinkToContract =
-                        log.entityType === 'Contract' &&
-                        Boolean(log.entityId) &&
-                        log.action !== 'DELETE' &&
-                        !deletedContractIds.has(log.entityId);
+                      const entityPath = resolveAuditEntityPath(log);
 
                       return (
                         <tr
@@ -405,9 +418,9 @@ export const AuditLogsPage: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-2.5 px-2 whitespace-nowrap">
-                            {canLinkToContract ? (
+                            {entityPath ? (
                               <Link
-                                to={`/contracts/${log.entityId}`}
+                                to={entityPath}
                                 className="font-mono text-xs font-medium text-[#1D4ED8] hover:underline"
                               >
                                 {log.entityCode || '—'}
@@ -703,18 +716,25 @@ export const AuditLogsPage: React.FC = () => {
 
             <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#E2E8F0] px-6 py-3.5">
               <div>
-                {selectedLog.entityType === 'Contract' &&
-                  selectedLog.entityId &&
-                  selectedLog.action !== 'DELETE' &&
-                  !deletedContractIds.has(selectedLog.entityId) && (
+                {(() => {
+                  const detailLink = resolveAuditEntityPath(selectedLog);
+                  if (!detailLink) return null;
+                  const linkLabel =
+                    selectedLog.entityType === 'PriceList'
+                      ? 'Mở chi tiết bảng giá →'
+                      : selectedLog.entityType === 'ActualVolume'
+                      ? 'Mở chi tiết kỳ sản lượng →'
+                      : 'Mở chi tiết hợp đồng →';
+                  return (
                     <Link
-                      to={`/contracts/${selectedLog.entityId}`}
+                      to={detailLink}
                       onClick={() => setSelectedLog(null)}
                       className="text-xs font-medium text-[#1D4ED8] hover:underline"
                     >
-                      Mở chi tiết hợp đồng →
+                      {linkLabel}
                     </Link>
-                  )}
+                  );
+                })()}
               </div>
               <Button size="sm" onClick={() => setSelectedLog(null)}>
                 Đóng

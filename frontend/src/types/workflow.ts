@@ -180,6 +180,7 @@ export interface PendingApprovalItem {
   documentTitle: string;
   customerName?: string | null;
   contractValue?: number | null;
+  valueSummaryLabel?: string | null;
   submittedByName: string;
   submittedAt: string;
   instanceVersion: number;

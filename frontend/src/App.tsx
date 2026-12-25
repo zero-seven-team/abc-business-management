@@ -16,6 +16,12 @@ import { WorkflowsAdminPage } from '@/pages/WorkflowsAdminPage';
 import { ApprovalsInboxPage } from '@/pages/ApprovalsInboxPage';
 import { NotificationsPage } from '@/pages/NotificationsPage';
 import { OutboxAdminPage } from '@/pages/OutboxAdminPage';
+import { PriceListsPage } from '@/pages/PriceListsPage';
+import { PriceListFormPage } from '@/pages/PriceListFormPage';
+import { PriceListDetailPage } from '@/pages/PriceListDetailPage';
+import { ActualVolumesPage } from '@/pages/ActualVolumesPage';
+import { ActualVolumeFormPage } from '@/pages/ActualVolumeFormPage';
+import { ActualVolumeDetailPage } from '@/pages/ActualVolumeDetailPage';
 
 export const App: React.FC = () => {
   return (
@@ -54,6 +60,45 @@ export const App: React.FC = () => {
             />
 
             <Route path="customers" element={<CustomersPage />} />
+            <Route path="price-lists" element={<PriceListsPage />} />
+            <Route
+              path="price-lists/new"
+              element={
+                <ProtectedRoute allowedRoles={['Sales', 'Admin']}>
+                  <PriceListFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="price-lists/:id" element={<PriceListDetailPage />} />
+            <Route
+              path="price-lists/:id/edit"
+              element={
+                <ProtectedRoute allowedRoles={['Sales', 'Admin']}>
+                  <PriceListFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="actual-volumes" element={<ActualVolumesPage />} />
+            <Route
+              path="actual-volumes/new"
+              element={
+                <ProtectedRoute allowedRoles={['Operations', 'Admin']}>
+                  <ActualVolumeFormPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="actual-volumes/:id"
+              element={<ActualVolumeDetailPage />}
+            />
+            <Route
+              path="actual-volumes/:id/edit"
+              element={
+                <ProtectedRoute allowedRoles={['Operations', 'Admin']}>
+                  <ActualVolumeFormPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="approvals" element={<ApprovalsInboxPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
 

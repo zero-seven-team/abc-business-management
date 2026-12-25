@@ -31,7 +31,7 @@ public sealed class ContractLifecycleBackgroundService(
             try
             {
                 using var scope = scopeFactory.CreateScope();
-                var lifecycleService = scope.ServiceProvider.GetRequiredService<IContractLifecycleService>();
+                var lifecycleService = scope.ServiceProvider.GetRequiredService<IDocumentLifecycleService>();
                 await lifecycleService.RunAsync(asOfDate: null, isManualTrigger: false, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

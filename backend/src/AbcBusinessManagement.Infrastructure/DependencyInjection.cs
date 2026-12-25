@@ -39,7 +39,9 @@ public static class DependencyInjection
         services.AddScoped<INotificationDeliveryChannel, InAppNotificationDeliveryChannel>();
         services.AddScoped<IOutboxEventHandler, NotificationOutboxEventHandler>();
         services.AddScoped<IOutboxEventHandler, ActualVolumeNotificationOutboxEventHandler>();
+        services.AddScoped<IOutboxEventHandler, DocumentLifecycleNotificationOutboxEventHandler>();
         services.AddScoped<IContractLifecycleService, ContractLifecycleService>();
+        services.AddScoped<IDocumentLifecycleService, DocumentLifecycleService>();
         services.AddHostedService<OutboxWorkerBackgroundService>();
         services.AddHostedService<ContractLifecycleBackgroundService>();
 

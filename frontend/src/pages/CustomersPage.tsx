@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   Edit3,
   Eye,
-  FileText,
   Loader2,
   PauseCircle,
   PlayCircle,
@@ -592,19 +591,6 @@ export const CustomersPage: React.FC = () => {
                         </td>
                         <td className="py-2.5 pl-2 pr-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() =>
-                                navigate(`/contracts?customerId=${customer.id}`)
-                              }
-                              title="Xem hợp đồng của khách hàng"
-                              className="gap-1 px-1.5 text-[#1D4ED8] hover:bg-blue-50 hover:text-blue-800"
-                            >
-                              <FileText className="h-3.5 w-3.5" />
-                              <span>Hợp đồng</span>
-                            </Button>
-
                             <Button
                               variant="ghost"
                               size="sm"

@@ -7,7 +7,19 @@
 
 ## 1. Tổng quan Dự án & Tiến độ Hiện tại
 
-Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính đến hết **Sprint 04**, nhóm đã hoàn thành **16 / 32 Product Backlog Items (`PB-01` .. `PB-15`, `PB-27`, tổng 83 / 172 Story Points — 48.3%)**:
+Hệ thống được phát triển theo mô hình Scrum (tái hoạch định Backlog Refinement từ đầu Sprint 05 thành **7 Sprints phát triển + 1 Giai đoạn Tổng duyệt & Nghiệm thu**, bảo toàn 100% **32 Product Backlog Items / 172 Story Points** theo `QTKD_DATH.pdf`). Tính đến hết **Sprint 04** (Milestone `#1..#4` đã đóng), nhóm đã hoàn thành **16 / 32 Product Backlog Items (`PB-01` .. `PB-15`, `PB-27`, tổng 83 / 172 Story Points — 48.3%)** và đang triển khai **Sprint 05 (`29 SP`)**:
+
+| Giai đoạn | Phạm vi nghiệp vụ trọng tâm | Các PB | Độ lớn | Trạng thái |
+| :---: | :--- | :--- | :---: | :---: |
+| **Sprint 01** | Khởi tạo nền tảng Clean Architecture & tạo hợp đồng Draft 2 bước tải tệp | `PB-01` | 8 SP | Hoàn thành |
+| **Sprint 02** | Xác thực JWT, RBAC 6 vai trò, Khách hàng, Hợp đồng (`CTR-01`) & Audit Log append-only | `PB-02` .. `PB-07` | 26 SP | Hoàn thành |
+| **Sprint 03** | Quy trình phê duyệt động 2 tầng, Gửi duyệt chống double-submit, Nhân bản `CTR-04`, Phê duyệt `APR-01..05` & chốt phạm vi AI (`PB-15`) | `PB-08` .. `PB-10`, `PB-15` | 24 SP | Hoàn thành |
+| **Sprint 04** | Tiến độ phê duyệt dùng chung, Vòng đời HĐ tự động `UTC+7` (`CTR-05/06`), Outbox Pattern (`APR-07`) & Thông báo bất đồng bộ chống IDOR | `PB-11` .. `PB-14`, `PB-27` | 25 SP | Hoàn thành |
+| **Sprint 05** | Bảng giá dịch vụ & chống chồng lấn (`PRC-01..06`), Sản lượng thực tế & khóa kỳ (`PAY-02`), Khách hàng 360° & Cảnh báo sắp hết hạn (`30/15/7` ngày) | `PB-16` .. `PB-20`, `PB-28` | 29 SP | Đang triển khai |
+| **Sprint 06** | Phụ lục & Hủy hợp đồng (`CTR-06/07`) kết hợp Engine lập, tính cước lưu Snapshot & đối soát/duyệt Bảng thanh toán (`PAY-01..05`) | `PB-29`, `PB-30`, `PB-21`, `PB-22` | 27 SP | Kế hoạch |
+| **Sprint 07** | Ký điện tử E-Sign (Outbox + Webhook HMAC idempotent), Phát hành chứng từ (`Issued`), Công nợ khách hàng, Truy vết 5 chứng từ & Trợ lý AI `ABC Ops Copilot` | `PB-24` .. `PB-26`, `PB-32`, `PB-23`, `PB-31` | 33 SP | Kế hoạch |
+
+Chi tiết các tính năng đã hoàn thiện trên nhánh `main` (Sprint 01 – Sprint 04):
 
 - **Sprint 01 (`PB-01` — 8 SP)**: Khởi tạo nền tảng Clean Architecture (`.NET 10` + `PostgreSQL` + `React/Vite`), tạo hợp đồng mới ở trạng thái Bản nháp (`Draft`) kèm sinh mã tự động `HD-YYYY-NNN` và quy trình lưu 2 bước tải tệp đính kèm (`.pdf`, `.docx`, `.xlsx`, tối đa `20 MB/tệp`) có phục hồi lỗi từng phần.
 - **Sprint 02 (`PB-02` .. `PB-07` — 26 SP)**: Xác thực **JWT Bearer (HS256)** & băm mật khẩu **PBKDF2**, quản trị người dùng & phân quyền **RBAC 6 phòng ban**, quản lý khách hàng (chống trùng mã `409`, chặn khách hàng `Inactive` `422`), danh sách/chi tiết/chỉnh sửa hợp đồng tuân thủ `CTR-01`, và nhật ký kiểm toán **Append-Only (`audit_logs`)** lưu snapshot `jsonb`.
@@ -15,7 +27,7 @@ Hệ thống được phát triển theo mô hình Scrum gồm 8 Sprints. Tính 
   - `PB-08`: Danh mục **Loại hồ sơ (`document_types`)** và **Động cơ Quy trình Phê duyệt Động 2 tầng** (`workflow_definitions` / `workflow_step_definitions` tách biệt với bản chụp thực thi `workflow_instances` / `workflow_step_instances`), hỗ trợ cấu hình 1, 2, 3+ bước động mà không sửa mã nguồn.
   - `PB-09`: Gửi duyệt hợp đồng (`POST /api/contracts/{id}/submit`) tuân thủ `CTR-02/03/04`, chống gửi trùng đồng thời bằng `Idempotency-Key` + `pg_advisory_xact_lock` + partial unique indexes; hỗ trợ nhân bản hợp đồng `Rejected` sang bản nháp mới (`POST /api/contracts/{id}/clone`).
   - `PB-10`: Hộp việc **Chờ tôi duyệt (`/approvals`)** bảo vệ phân quyền ngữ cảnh `APR-01` (Manager B không duyệt thay Manager A), chống nhảy bước/duyệt lại (`APR-02`), bắt buộc lý do ≥ 5 ký tự (`APR-03`), khóa hàng `FOR UPDATE` + `Version` chống race condition.
-  - `PB-15`: Đề xuất và hoàn thiện phương án kỹ thuật nội bộ cho **AI Agent (`PB-31` Sprint 08 — `ABC Ops Copilot`, Read-Only Tool Calling có kiểm soát RBAC)**, sẵn sàng xác nhận cùng giảng viên hướng dẫn.
+  - `PB-15`: Đề xuất và hoàn thiện phương án kỹ thuật nội bộ cho **AI Agent (`PB-31` Sprint 07 — `ABC Ops Copilot`, Read-Only Tool Calling có kiểm soát RBAC)**, sẵn sàng xác nhận cùng giảng viên hướng dẫn.
 - **Sprint 04 (`PB-11`, `PB-12`, `PB-13`, `PB-14`, `PB-27` — 25 SP)**:
   - `PB-11`: Endpoint dùng chung `GET /api/approvals/progress` và thành phần `<ApprovalProgressTimeline />` tách bạch 3 nhóm bước (*đã hoàn thành*, *đang chờ xử lý*, *chưa tới lượt*) cùng lịch sử đa vòng; mở rộng `GET /api/contracts` (1 batch query) hiển thị người đang giữ hồ sơ ngay dưới trạng thái trên `/contracts`.
   - `PB-12`: Tự động hóa vòng đời hợp đồng theo lịch Việt Nam (`UTC+7`, `IDateTimeProvider`): `Approved → Active`, `Approved → Expired`, `Active → Expired` (`CTR-05`), khóa `pg_try_advisory_xact_lock`, `AuditLog` tác nhân tường minh `SYSTEM | Tác vụ tự động`; bảo vệ xóa `DELETE /api/contracts/{id}` chỉ cho xóa bản nháp chưa trình duyệt và chặn `Active` (`422 CONTRACT_DELETE_FORBIDDEN`, `CTR-06`); bảng `document_code_sequences` đảm bảo mã hồ sơ tăng đơn điệu không tái sử dụng sau khi xóa nháp.

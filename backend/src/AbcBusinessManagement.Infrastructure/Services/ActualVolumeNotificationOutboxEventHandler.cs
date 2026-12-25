@@ -58,13 +58,14 @@ public sealed class ActualVolumeNotificationOutboxEventHandler(
             return;
         }
 
+        var normalizedReason = payload.Reason.Trim().TrimEnd('.');
         var draft = new NotificationDraft
         {
             RecipientUserId = recipientUserId.Value,
             OutboxEventId = outboxEvent.Id,
             EventType = outboxEvent.EventType,
             Title = $"Kỳ sản lượng {payload.VolumeCode} đã được mở khóa",
-            Message = $"{payload.UnlockedByName} đã mở khóa kỳ sản lượng {payload.BillingPeriod} của hợp đồng {payload.ContractCode} (lần {payload.UnlockCount}). Lý do: {payload.Reason}.",
+            Message = $"{payload.UnlockedByName} đã mở khóa kỳ sản lượng {payload.BillingPeriod} của hợp đồng {payload.ContractCode} (lần {payload.UnlockCount}). Lý do: {normalizedReason}.",
             Severity = NotificationSeverities.Warning,
             EntityType = AuditActionConstants.EntityTypes.ActualVolume,
             EntityId = payload.ActualVolumeRecordId,

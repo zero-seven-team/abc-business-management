@@ -584,6 +584,7 @@ export const PriceListDetailPage: React.FC = () => {
               </div>
               <button
                 type="button"
+                aria-label="Đóng hộp thoại"
                 onClick={() => setNewVersionModalOpen(false)}
                 className="cursor-pointer rounded p-1 text-slate-400 hover:bg-slate-100"
               >

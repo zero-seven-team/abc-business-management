@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  Code2,
   Eye,
   History,
   Loader2,
@@ -23,10 +27,11 @@ import {
   getAuditActionLabel,
   getAuditEntityLabel,
   getAuditStatusLabel,
+  parseAuditDiffRows,
   type AuditLogItem,
 } from '@/types/auditLog';
 import { getRoleMetadata } from '@/types/auth';
-import { cn, formatDateTimeVN } from '@/lib/utils';
+import { cn, formatDateTimeVN, stripEmployeeCodePrefix } from '@/lib/utils';
 
 function formatJsonPretty(raw?: string | null): string {
   if (!raw) return '— Không có dữ liệu —';
@@ -42,13 +47,16 @@ function getActionBadgeStyle(action: string): string {
     case 'CREATE':
     case 'APPROVE':
     case 'ACTIVATE':
+    case 'AUTO_ACTIVATE':
       return 'bg-emerald-50 text-emerald-800';
     case 'UPDATE':
     case 'CLONE':
       return 'bg-blue-50 text-blue-700';
     case 'UPLOAD_ATTACHMENT':
     case 'APPROVE_STEP':
+    case 'RETRY_OUTBOX':
       return 'bg-sky-50 text-sky-800';
+    case 'DELETE':
     case 'DELETE_ATTACHMENT':
     case 'REJECT':
       return 'bg-red-50 text-red-700';
@@ -56,12 +64,50 @@ function getActionBadgeStyle(action: string): string {
       return 'bg-rose-50 text-rose-700';
     case 'STATUS_CHANGE':
     case 'SUBMIT':
+    case 'AUTO_EXPIRE':
       return 'bg-amber-50 text-amber-800';
     case 'LOGIN':
       return 'bg-violet-50 text-violet-800';
     default:
       return 'bg-slate-100 text-slate-700';
   }
+}
+
+function renderStatusTransition(log: AuditLogItem) {
+  if (log.action === 'LOGIN') {
+    return (
+      <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+        Thành công
+      </span>
+    );
+  }
+
+  const prev = log.previousStatus?.trim() || null;
+  const next = log.newStatus?.trim() || null;
+
+  if (!prev && !next) {
+    return <span className="text-slate-400">—</span>;
+  }
+
+  if (prev && next && prev !== next) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px]">
+        <span className="text-slate-500">
+          {getAuditStatusLabel(prev, log.entityType)}
+        </span>
+        <ArrowRight className="h-3 w-3 shrink-0 text-slate-400" />
+        <span className="font-medium text-slate-900">
+          {getAuditStatusLabel(next, log.entityType)}
+        </span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="text-[11px] font-medium text-slate-800">
+      {getAuditStatusLabel(next ?? prev, log.entityType)}
+    </span>
+  );
 }
 
 export const AuditLogsPage: React.FC = () => {
@@ -73,12 +119,15 @@ export const AuditLogsPage: React.FC = () => {
 
   const [entityType, setEntityType] = useState('');
   const [action, setAction] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
+  const [showRawJson, setShowRawJson] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -97,6 +146,8 @@ export const AuditLogsPage: React.FC = () => {
       {
         entityType: entityType || undefined,
         action: action || undefined,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
         search: debouncedSearch || undefined,
         page,
         pageSize,
@@ -118,11 +169,25 @@ export const AuditLogsPage: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [entityType, action, debouncedSearch, page, pageSize]);
+  }, [entityType, action, fromDate, toDate, debouncedSearch, page, pageSize]);
 
-  const hasFilters = Boolean(entityType || action || searchInput.trim());
+  const handleOpenDetail = (log: AuditLogItem) => {
+    setSelectedLog(log);
+    setShowRawJson(false);
+  };
+
+  const hasFilters = Boolean(
+    entityType || action || fromDate || toDate || searchInput.trim()
+  );
   const startItem = totalItems === 0 ? 0 : (page - 1) * pageSize + 1;
   const endItem = Math.min(page * pageSize, totalItems);
+  const selectedDiffRows = selectedLog
+    ? parseAuditDiffRows(
+        selectedLog.oldValuesJson,
+        selectedLog.newValuesJson,
+        selectedLog.entityType
+      )
+    : [];
 
   return (
     <div className="space-y-4">
@@ -133,8 +198,11 @@ export const AuditLogsPage: React.FC = () => {
             Nhật ký hệ thống
           </h1>
           {!loading && (
-            <span className="font-mono text-xs text-slate-500 tabular-nums">
-              {totalItems} bản ghi
+            <span className="text-xs text-slate-500">
+              <span className="font-medium text-slate-700 tabular-nums">
+                {totalItems}
+              </span>{' '}
+              bản ghi
             </span>
           )}
         </div>
@@ -150,8 +218,8 @@ export const AuditLogsPage: React.FC = () => {
 
       <Card>
         {/* Filter Toolbar */}
-        <div className="flex flex-col gap-2.5 border-b border-slate-200/80 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="relative flex-1 lg:max-w-sm">
+        <div className="flex flex-col gap-2.5 border-b border-slate-200/80 px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="relative flex-1 xl:max-w-xs">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               strokeWidth={1.65}
@@ -165,7 +233,7 @@ export const AuditLogsPage: React.FC = () => {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Select
               aria-label="Lọc theo loại đối tượng"
               value={entityType}
@@ -173,7 +241,7 @@ export const AuditLogsPage: React.FC = () => {
                 setEntityType(e.target.value);
                 setPage(1);
               }}
-              wrapperClassName="w-full sm:w-44 shrink-0"
+              wrapperClassName="w-full sm:w-40 shrink-0"
               className="h-9 text-xs"
             >
               <option value="">Tất cả đối tượng</option>
@@ -191,7 +259,7 @@ export const AuditLogsPage: React.FC = () => {
                 setAction(e.target.value);
                 setPage(1);
               }}
-              wrapperClassName="w-full sm:w-48 shrink-0"
+              wrapperClassName="w-full sm:w-44 shrink-0"
               className="h-9 text-xs"
             >
               <option value="">Tất cả hành động</option>
@@ -202,6 +270,32 @@ export const AuditLogsPage: React.FC = () => {
               ))}
             </Select>
 
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="date"
+                aria-label="Từ ngày"
+                title="Từ ngày"
+                value={fromDate}
+                onChange={(e) => {
+                  setFromDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 w-[132px] text-xs"
+              />
+              <span className="text-xs text-slate-400">–</span>
+              <Input
+                type="date"
+                aria-label="Đến ngày"
+                title="Đến ngày"
+                value={toDate}
+                onChange={(e) => {
+                  setToDate(e.target.value);
+                  setPage(1);
+                }}
+                className="h-9 w-[132px] text-xs"
+              />
+            </div>
+
             {hasFilters && (
               <Button
                 variant="ghost"
@@ -209,6 +303,8 @@ export const AuditLogsPage: React.FC = () => {
                 onClick={() => {
                   setEntityType('');
                   setAction('');
+                  setFromDate('');
+                  setToDate('');
                   setSearchInput('');
                   setDebouncedSearch('');
                   setPage(1);
@@ -235,12 +331,15 @@ export const AuditLogsPage: React.FC = () => {
             </div>
           ) : logs.length === 0 ? (
             <div className="space-y-1.5 py-14 text-center">
-              <History className="mx-auto h-8 w-8 text-slate-300" strokeWidth={1.5} />
+              <History
+                className="mx-auto h-8 w-8 text-slate-300"
+                strokeWidth={1.5}
+              />
               <div className="text-sm font-medium text-slate-700">
                 Chưa có bản ghi nhật ký phù hợp
               </div>
               <p className="text-xs text-slate-500">
-                Thử đổi bộ lọc đối tượng, hành động hoặc từ khóa tra cứu
+                Thử đổi bộ lọc đối tượng, hành động, khoảng thời gian hoặc từ khóa tra cứu
               </p>
             </div>
           ) : (
@@ -249,19 +348,23 @@ export const AuditLogsPage: React.FC = () => {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
-                      <th className="py-2.5 pl-5 pr-3 whitespace-nowrap">
+                      <th className="py-2.5 pl-4 pr-2.5 whitespace-nowrap">
                         Thời điểm
                       </th>
-                      <th className="py-2.5 px-3">Người thực hiện &amp; Vai trò</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">
+                      <th className="min-w-[185px] py-2.5 px-2.5 whitespace-nowrap">
+                        Người thực hiện &amp; Vai trò
+                      </th>
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">
                         Đối tượng &amp; Mã hồ sơ
                       </th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">Hành động</th>
-                      <th className="py-2.5 px-3 whitespace-nowrap">
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                        Hành động
+                      </th>
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">
                         Trạng thái
                       </th>
-                      <th className="py-2.5 px-3">Ghi chú</th>
-                      <th className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                      <th className="py-2.5 px-2.5">Ghi chú</th>
+                      <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
                         Chi tiết
                       </th>
                     </tr>
@@ -269,31 +372,50 @@ export const AuditLogsPage: React.FC = () => {
                   <tbody className="divide-y divide-slate-200/70 text-xs">
                     {logs.map((log) => {
                       const roleMeta = getRoleMetadata(log.actorRole);
+                      const cleanActorName =
+                        stripEmployeeCodePrefix(log.actorName) || log.actorName;
+                      const canLinkToContract =
+                        log.entityType === 'Contract' &&
+                        Boolean(log.entityId) &&
+                        log.action !== 'DELETE';
+
                       return (
                         <tr
                           key={log.id}
                           className="transition-colors hover:bg-slate-50/90"
                         >
-                          <td className="py-2.5 pl-5 pr-3 font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
+                          <td className="py-2.5 pl-4 pr-2.5 font-mono text-[11px] text-slate-600 tabular-nums whitespace-nowrap">
                             {formatDateTimeVN(log.occurredAt)}
                           </td>
-                          <td className="py-2.5 px-3">
-                            <div className="font-medium text-slate-900">
-                              {log.actorName}
+                          <td className="min-w-[185px] py-2.5 px-2.5">
+                            <div
+                              title={log.actorName}
+                              className="font-medium text-slate-900 whitespace-nowrap"
+                            >
+                              {cleanActorName}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-slate-500">
+                            <div className="mt-0.5 text-[11px] text-slate-500 whitespace-nowrap">
                               {roleMeta.label}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            <div className="font-mono text-xs font-medium text-[#1D4ED8]">
-                              {log.entityCode || '—'}
-                            </div>
+                          <td className="py-2.5 px-2.5 whitespace-nowrap">
+                            {canLinkToContract ? (
+                              <Link
+                                to={`/contracts/${log.entityId}`}
+                                className="font-mono text-xs font-medium text-[#1D4ED8] hover:underline"
+                              >
+                                {log.entityCode || '—'}
+                              </Link>
+                            ) : (
+                              <div className="font-mono text-xs font-medium text-slate-800">
+                                {log.entityCode || '—'}
+                              </div>
+                            )}
                             <div className="mt-0.5 text-[11px] text-slate-500">
                               {getAuditEntityLabel(log.entityType)}
                             </div>
                           </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 whitespace-nowrap">
                             <span
                               className={cn(
                                 'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
@@ -303,35 +425,20 @@ export const AuditLogsPage: React.FC = () => {
                               {getAuditActionLabel(log.action)}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap text-slate-600">
-                            {log.previousStatus || log.newStatus ? (
-                              <span className="inline-flex items-center gap-1 text-[11px]">
-                                <span className="text-slate-500">
-                                  {getAuditStatusLabel(
-                                    log.previousStatus,
-                                    log.entityType
-                                  )}
-                                </span>
-                                <ArrowRight className="h-3 w-3 text-slate-400" />
-                                <span className="font-medium text-slate-900">
-                                  {getAuditStatusLabel(
-                                    log.newStatus,
-                                    log.entityType
-                                  )}
-                                </span>
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
+                          <td className="py-2.5 px-2.5 whitespace-nowrap text-slate-600">
+                            {renderStatusTransition(log)}
                           </td>
-                          <td className="py-2.5 px-3 max-w-xs truncate text-slate-600">
+                          <td
+                            title={log.note || undefined}
+                            className="max-w-[200px] truncate py-2.5 px-2.5 text-slate-600"
+                          >
                             {log.note || '—'}
                           </td>
-                          <td className="py-2.5 pl-3 pr-5 text-right whitespace-nowrap">
+                          <td className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => setSelectedLog(log)}
+                              onClick={() => handleOpenDetail(log)}
                             >
                               <Eye className="h-3.5 w-3.5" />
                               <span>Xem</span>
@@ -347,8 +454,14 @@ export const AuditLogsPage: React.FC = () => {
               {/* Pagination */}
               <div className="flex flex-col gap-3 border-t border-slate-200/80 px-5 py-3 text-xs text-slate-600 md:flex-row md:items-center md:justify-between">
                 <div className="whitespace-nowrap">
-                  Hiển thị <strong className="font-mono font-medium text-slate-900">{startItem}–{endItem}</strong>{' '}
-                  trong tổng số <strong className="font-mono font-medium text-slate-900">{totalItems}</strong>{' '}
+                  Hiển thị{' '}
+                  <strong className="font-medium text-slate-900 tabular-nums">
+                    {startItem}–{endItem}
+                  </strong>{' '}
+                  trong tổng số{' '}
+                  <strong className="font-medium text-slate-900 tabular-nums">
+                    {totalItems}
+                  </strong>{' '}
                   bản ghi
                 </div>
 
@@ -363,7 +476,7 @@ export const AuditLogsPage: React.FC = () => {
                         setPage(1);
                       }}
                       wrapperClassName="w-[70px] shrink-0"
-                      className="h-8 py-1.5 text-xs font-mono"
+                      className="h-8 py-1.5 text-xs tabular-nums"
                     >
                       <option value="10">10</option>
                       <option value="20">20</option>
@@ -381,7 +494,7 @@ export const AuditLogsPage: React.FC = () => {
                       <ChevronLeft className="h-3.5 w-3.5" />
                       <span>Trước</span>
                     </Button>
-                    <span className="px-2 font-mono text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
+                    <span className="px-2 text-xs font-medium text-slate-700 whitespace-nowrap tabular-nums">
                       Trang {page} / {totalPages}
                     </span>
                     <Button
@@ -409,11 +522,11 @@ export const AuditLogsPage: React.FC = () => {
           aria-labelledby="audit-detail-title"
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
         >
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-medium text-[#1D4ED8]">
+                  <span className="font-mono text-xs font-medium text-slate-800">
                     {selectedLog.entityCode || selectedLog.entityId}
                   </span>
                   <span
@@ -443,12 +556,13 @@ export const AuditLogsPage: React.FC = () => {
               </button>
             </div>
 
-            <div className="space-y-4 p-6 text-xs">
+            <div className="flex-1 overflow-y-auto space-y-4 p-6 text-xs">
               <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 sm:grid-cols-3">
                 <div>
                   <div className="text-slate-500">Người thực hiện</div>
                   <div className="mt-0.5 font-semibold text-slate-900">
-                    {selectedLog.actorName}
+                    {stripEmployeeCodePrefix(selectedLog.actorName) ||
+                      selectedLog.actorName}
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {getRoleMetadata(selectedLog.actorRole).label}
@@ -461,17 +575,9 @@ export const AuditLogsPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="text-slate-500">Chuyển trạng thái</div>
-                  <div className="mt-0.5 font-medium text-slate-900">
-                    {getAuditStatusLabel(
-                      selectedLog.previousStatus,
-                      selectedLog.entityType
-                    )}{' '}
-                    →{' '}
-                    {getAuditStatusLabel(
-                      selectedLog.newStatus,
-                      selectedLog.entityType
-                    )}
+                  <div className="text-slate-500">Trạng thái</div>
+                  <div className="mt-0.5">
+                    {renderStatusTransition(selectedLog)}
                   </div>
                 </div>
                 {selectedLog.note && (
@@ -484,28 +590,124 @@ export const AuditLogsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <div className="mb-1.5 font-semibold text-slate-700">
-                    Dữ liệu trước thay đổi
-                  </div>
-                  <pre className="max-h-72 overflow-auto rounded-lg border border-[#E2E8F0] bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-slate-200">
-                    {formatJsonPretty(selectedLog.oldValuesJson)}
-                  </pre>
+              {/* Human-readable Comparison Table */}
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-800">
+                    So sánh nội dung thay đổi
+                  </span>
+                  {selectedDiffRows.length > 0 && (
+                    <span className="text-[11px] text-slate-500">
+                      {selectedDiffRows.length} trường thông tin
+                    </span>
+                  )}
                 </div>
 
-                <div>
-                  <div className="mb-1.5 font-semibold text-slate-700">
-                    Dữ liệu sau thay đổi
+                {selectedDiffRows.length > 0 ? (
+                  <div className="overflow-hidden rounded-lg border border-slate-200/90">
+                    <table className="w-full border-collapse text-left">
+                      <thead>
+                        <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-[11px] font-medium text-slate-500">
+                          <th className="w-[30%] px-3.5 py-2">
+                            Trường thông tin
+                          </th>
+                          <th className="w-[35%] px-3.5 py-2">
+                            Trước thay đổi
+                          </th>
+                          <th className="w-[35%] px-3.5 py-2">Sau thay đổi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/70 text-xs">
+                        {selectedDiffRows.map((row) => (
+                          <tr
+                            key={row.fieldKey}
+                            className={cn(
+                              row.changed ? 'bg-blue-50/25' : 'bg-white'
+                            )}
+                          >
+                            <td className="px-3.5 py-2 font-medium text-slate-700 align-top">
+                              {row.fieldLabel}
+                            </td>
+                            <td className="px-3.5 py-2 text-slate-500 align-top break-words">
+                              {row.oldValue}
+                            </td>
+                            <td
+                              className={cn(
+                                'px-3.5 py-2 align-top break-words',
+                                row.changed
+                                  ? 'font-medium text-slate-900'
+                                  : 'text-slate-600'
+                              )}
+                            >
+                              {row.newValue}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <pre className="max-h-72 overflow-auto rounded-lg border border-[#E2E8F0] bg-slate-950 p-3 font-mono text-[11px] leading-relaxed text-emerald-200">
-                    {formatJsonPretty(selectedLog.newValuesJson)}
-                  </pre>
-                </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center text-slate-500">
+                    Bản ghi này không lưu kèm chi tiết trường dữ liệu thay đổi.
+                  </div>
+                )}
               </div>
+
+              {/* Collapsible Raw JSON Inspection for Technical Verification */}
+              {(selectedLog.oldValuesJson || selectedLog.newValuesJson) && (
+                <div className="border-t border-slate-200/80 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowRawJson((prev) => !prev)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800"
+                  >
+                    <Code2 className="h-3.5 w-3.5" />
+                    <span>Xem dữ liệu kỹ thuật (JSON)</span>
+                    {showRawJson ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+
+                  {showRawJson && (
+                    <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <div>
+                        <div className="mb-1 text-[11px] font-medium text-slate-600">
+                          Dữ liệu trước thay đổi
+                        </div>
+                        <pre className="max-h-56 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-700">
+                          {formatJsonPretty(selectedLog.oldValuesJson)}
+                        </pre>
+                      </div>
+                      <div>
+                        <div className="mb-1 text-[11px] font-medium text-slate-600">
+                          Dữ liệu sau thay đổi
+                        </div>
+                        <pre className="max-h-56 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-800">
+                          {formatJsonPretty(selectedLog.newValuesJson)}
+                        </pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div className="flex justify-end border-t border-[#E2E8F0] px-6 py-3.5">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#E2E8F0] px-6 py-3.5">
+              <div>
+                {selectedLog.entityType === 'Contract' &&
+                  selectedLog.entityId &&
+                  selectedLog.action !== 'DELETE' && (
+                    <Link
+                      to={`/contracts/${selectedLog.entityId}`}
+                      onClick={() => setSelectedLog(null)}
+                      className="text-xs font-medium text-[#1D4ED8] hover:underline"
+                    >
+                      Mở chi tiết hợp đồng →
+                    </Link>
+                  )}
+              </div>
               <Button size="sm" onClick={() => setSelectedLog(null)}>
                 Đóng
               </Button>

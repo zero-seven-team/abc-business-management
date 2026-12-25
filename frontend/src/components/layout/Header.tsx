@@ -54,6 +54,67 @@ function getBreadcrumbMeta(pathname: string): BreadcrumbMeta {
       current: 'Danh sách hợp đồng',
     };
   }
+  if (pathname === '/price-lists/new') {
+    return {
+      section: 'Bảng giá dịch vụ',
+      sectionTo: '/price-lists',
+      current: 'Tạo bảng giá mới',
+    };
+  }
+  if (/^\/price-lists\/[^/]+\/edit$/.test(pathname)) {
+    return {
+      section: 'Bảng giá dịch vụ',
+      sectionTo: '/price-lists',
+      current: 'Chỉnh sửa bảng giá',
+    };
+  }
+  if (/^\/price-lists\/[^/]+$/.test(pathname)) {
+    return {
+      section: 'Bảng giá dịch vụ',
+      sectionTo: '/price-lists',
+      current: 'Chi tiết bảng giá',
+    };
+  }
+  if (pathname.startsWith('/price-lists')) {
+    return {
+      section: 'Bảng giá dịch vụ',
+      current: 'Danh sách bảng giá',
+    };
+  }
+  if (pathname === '/actual-volumes/new') {
+    return {
+      section: 'Sản lượng thực tế',
+      sectionTo: '/actual-volumes',
+      current: 'Ghi nhận kỳ mới',
+    };
+  }
+  if (/^\/actual-volumes\/[^/]+\/edit$/.test(pathname)) {
+    return {
+      section: 'Sản lượng thực tế',
+      sectionTo: '/actual-volumes',
+      current: 'Chỉnh sửa sản lượng',
+    };
+  }
+  if (/^\/actual-volumes\/[^/]+$/.test(pathname)) {
+    return {
+      section: 'Sản lượng thực tế',
+      sectionTo: '/actual-volumes',
+      current: 'Chi tiết kỳ sản lượng',
+    };
+  }
+  if (pathname.startsWith('/actual-volumes')) {
+    return {
+      section: 'Sản lượng thực tế',
+      current: 'Danh sách kỳ sản lượng',
+    };
+  }
+  if (/^\/customers\/[^/]+$/.test(pathname)) {
+    return {
+      section: 'Khách hàng & Đối tác',
+      sectionTo: '/customers',
+      current: 'Hồ sơ khách hàng',
+    };
+  }
   if (pathname.startsWith('/customers')) {
     return {
       section: 'Khách hàng & Đối tác',

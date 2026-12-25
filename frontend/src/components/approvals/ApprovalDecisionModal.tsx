@@ -33,10 +33,12 @@ export interface ApprovalDecisionModalProps {
   stepInstanceId: string;
   stepOrder: number;
   stepName: string;
+  documentTypeCode?: string;
   documentCode: string;
   documentTitle: string;
   customerName?: string | null;
   documentValue?: number | null;
+  valueSummaryLabel?: string | null;
   expectedVersion?: number;
   onClose: () => void;
   onSuccess: (result: ApprovalActionResult) => void;
@@ -50,10 +52,12 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
   stepInstanceId,
   stepOrder,
   stepName,
+  documentTypeCode,
   documentCode,
   documentTitle,
   customerName,
   documentValue,
+  valueSummaryLabel,
   expectedVersion,
   onClose,
   onSuccess,
@@ -76,6 +80,9 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
   const isReasonRequired =
     decision === 'Reject' || decision === 'RequestRevision';
 
+  const isPriceList =
+    documentTypeCode?.trim().toUpperCase() === 'PRICE_LIST';
+
   const config =
     decision === 'Approve'
       ? {
@@ -95,8 +102,9 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
           title: 'Yêu cầu chỉnh sửa hồ sơ',
           icon: <RotateCcw className="h-4.5 w-4.5 text-[#D97706]" />,
           label: 'Nội dung yêu cầu chỉnh sửa',
-          placeholder:
-            'Nêu rõ các điều khoản hoặc tệp đính kèm cần Phòng Kinh doanh bổ sung, điều chỉnh...',
+          placeholder: isPriceList
+            ? 'Nêu rõ đơn giá hoặc hạng mục dịch vụ cần Phòng Kinh doanh cập nhật...'
+            : 'Nêu rõ các điều khoản hoặc tệp đính kèm cần Phòng Kinh doanh bổ sung, điều chỉnh...',
           confirmLabel: 'Gửi yêu cầu chỉnh sửa',
           buttonVariant: 'default' as const,
           buttonClass: 'bg-[#D97706] hover:bg-amber-700',
@@ -113,9 +121,10 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
           confirmLabel: 'Xác nhận từ chối',
           buttonVariant: 'danger' as const,
           buttonClass: '',
-          noticeVariant: 'danger' as const,
-          noticeText:
-            'Hồ sơ sau khi bị Từ chối sẽ kết thúc quy trình và không thể chỉnh sửa hay gửi duyệt lại trực tiếp.',
+          noticeVariant: isPriceList ? ('warning' as const) : ('danger' as const),
+          noticeText: isPriceList
+            ? 'Bảng giá bị Từ chối sẽ kết thúc phiên duyệt hiện tại; Phòng Kinh doanh được phép chỉnh sửa lại đơn giá và gửi trình duyệt phiên mới.'
+            : 'Hồ sơ sau khi bị Từ chối sẽ kết thúc quy trình và không thể chỉnh sửa hay gửi duyệt lại trực tiếp.',
         };
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -205,7 +214,7 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
               <div className="mt-1 font-medium text-slate-900">
                 {documentTitle}
               </div>
-              {(customerName || documentValue != null) && (
+              {(customerName || documentValue != null || valueSummaryLabel) && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200/70 pt-1.5 text-[11px] text-slate-600">
                   {customerName && (
                     <span>
@@ -215,14 +224,21 @@ export const ApprovalDecisionModal: React.FC<ApprovalDecisionModalProps> = ({
                       </strong>
                     </span>
                   )}
-                  {documentValue != null && (
+                  {documentValue != null ? (
                     <span>
                       Giá trị:{' '}
                       <strong className="font-mono font-medium text-slate-900 tabular-nums">
                         {formatCurrencyVND(documentValue)}
                       </strong>
                     </span>
-                  )}
+                  ) : valueSummaryLabel ? (
+                    <span>
+                      Quy mô:{' '}
+                      <strong className="font-medium text-slate-900">
+                        {valueSummaryLabel}
+                      </strong>
+                    </span>
+                  ) : null}
                 </div>
               )}
             </div>

@@ -38,6 +38,8 @@ export interface AuditDiffRow {
 
 export const AUDIT_ENTITY_TYPE_LABELS: Record<string, string> = {
   Contract: 'Hợp đồng',
+  PriceList: 'Bảng giá dịch vụ',
+  ActualVolume: 'Sản lượng thực tế',
   Customer: 'Khách hàng',
   User: 'Người dùng',
   Auth: 'Đăng nhập',
@@ -66,6 +68,12 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   AUTO_ACTIVATE: 'Tự động kích hoạt',
   AUTO_EXPIRE: 'Tự động hết hạn',
   RETRY_OUTBOX: 'Thử gửi lại sự kiện',
+  CREATE_VERSION: 'Tạo phiên bản mới',
+  SUPERSEDE: 'Thay thế phiên bản',
+  RECONCILE: 'Xác nhận đối soát',
+  REOPEN_DRAFT: 'Mở lại bản nháp',
+  LOCK_PERIOD: 'Khóa kỳ sản lượng',
+  UNLOCK_PERIOD: 'Mở khóa kỳ đặc biệt',
 };
 
 export function getAuditEntityLabel(entityType: string): string {
@@ -83,8 +91,12 @@ const AUDIT_STATUS_LABELS: Record<string, string> = {
   RevisionRequested: 'Yêu cầu chỉnh sửa',
   Approved: 'Đã phê duyệt',
   Active: 'Đang hoạt động',
+  Effective: 'Đang hiệu lực',
+  Superseded: 'Đã thay thế',
+  Reconciled: 'Đã đối soát',
   Inactive: 'Tạm ngưng',
   Locked: 'Đã khóa',
+  Deleted: 'Đã xóa',
   Rejected: 'Từ chối',
   Expired: 'Hết hiệu lực',
   Cancelled: 'Đã hủy',
@@ -115,6 +127,33 @@ const AUDIT_FIELD_LABELS: Record<string, string> = {
   contractCode: 'Mã hợp đồng',
   contractName: 'Tên hợp đồng',
   contractValue: 'Giá trị hợp đồng',
+  priceListCode: 'Mã bảng giá',
+  scopeType: 'Phạm vi áp dụng',
+  serviceCategory: 'Nhóm dịch vụ',
+  versionNumber: 'Phiên bản',
+  validFrom: 'Hiệu lực từ ngày',
+  validTo: 'Hiệu lực đến ngày',
+  isReferencedByBilling: 'Đã tham chiếu thanh toán',
+  supersededByCode: 'Thay thế bởi bảng giá',
+  supersededByVersion: 'Phiên bản thay thế',
+  supersededAt: 'Thời điểm thay thế',
+  sourcePriceListCode: 'Bảng giá gốc',
+  volumeCode: 'Mã sản lượng',
+  billingPeriod: 'Kỳ vận hành',
+  periodFrom: 'Kỳ từ ngày',
+  periodTo: 'Kỳ đến ngày',
+  reconciledBy: 'Người đối soát',
+  reconciledAt: 'Thời điểm đối soát',
+  lockedBy: 'Người khóa kỳ',
+  lockedAt: 'Thời điểm khóa kỳ',
+  unlockedBy: 'Người mở khóa kỳ',
+  unlockedAt: 'Thời điểm mở khóa',
+  unlockReason: 'Lý do mở khóa kỳ',
+  unlockCount: 'Số lần mở khóa',
+  itemCount: 'Số hạng mục',
+  items: 'Danh sách hạng mục',
+  notes: 'Ghi chú',
+  reason: 'Lý do',
   effectiveFrom: 'Ngày bắt đầu hiệu lực',
   effectiveTo: 'Ngày kết thúc hiệu lực',
   paymentTerms: 'Điều khoản thanh toán',
@@ -183,6 +222,10 @@ export function getAuditStatusLabel(
   if (!status) return '—';
   if (status === 'Active' && entityType === 'Contract') {
     return 'Đang hiệu lực';
+  }
+  if (entityType === 'ActualVolume') {
+    if (status === 'Draft') return 'Đang nhập liệu';
+    if (status === 'Locked') return 'Đã khóa kỳ';
   }
   return AUDIT_STATUS_LABELS[status] ?? status;
 }

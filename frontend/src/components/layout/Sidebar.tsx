@@ -14,6 +14,8 @@ import {
   Building2,
   ClipboardCheck,
   GitBranch,
+  PackageCheck,
+  ReceiptText,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -42,7 +44,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ open = false, onClose }) => {
   const isContractSection = location.pathname.startsWith('/contracts');
   const isAdminSection = location.pathname.startsWith('/admin');
   const [contractsOpen, setContractsOpen] = useState<boolean>(true);
-  const [adminOpen, setAdminOpen] = useState<boolean>(true);
+  const [adminOpen, setAdminOpen] = useState<boolean>(() => isAdminSection);
+
+  useEffect(() => {
+    if (isAdminSection) {
+      setAdminOpen(true);
+    }
+  }, [isAdminSection]);
   const [pendingApprovalCount, setPendingApprovalCount] = useState<number>(0);
   const [unreadNotificationCount, setUnreadNotificationCount] =
     useState<number>(0);
@@ -234,6 +242,38 @@ export const Sidebar: React.FC<SidebarProps> = ({ open = false, onClose }) => {
                 </div>
               )}
             </div>
+
+            {/* Bảng giá dịch vụ */}
+            <NavLink
+              to="/price-lists"
+              className={({ isActive }) =>
+                cn(
+                  'flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap',
+                  isActive
+                    ? 'bg-[#1D4ED8] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                )
+              }
+            >
+              <ReceiptText className="h-4 w-4 shrink-0" strokeWidth={1.65} />
+              <span>Bảng giá dịch vụ</span>
+            </NavLink>
+
+            {/* Sản lượng thực tế */}
+            <NavLink
+              to="/actual-volumes"
+              className={({ isActive }) =>
+                cn(
+                  'flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap',
+                  isActive
+                    ? 'bg-[#1D4ED8] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                )
+              }
+            >
+              <PackageCheck className="h-4 w-4 shrink-0" strokeWidth={1.65} />
+              <span>Sản lượng thực tế</span>
+            </NavLink>
 
             {/* Chờ tôi duyệt */}
             <NavLink

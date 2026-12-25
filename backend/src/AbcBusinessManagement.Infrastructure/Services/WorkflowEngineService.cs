@@ -21,6 +21,7 @@ public sealed class WorkflowEngineService(
     ICurrentUserService currentUserService,
     IAuditLogService auditLogService,
     IOutboxService outboxService,
+    IDateTimeProvider dateTimeProvider,
     ILogger<WorkflowEngineService> logger) : IWorkflowEngineService
 {
     private const int MinDecisionCommentLength = 5;
@@ -139,7 +140,7 @@ public sealed class WorkflowEngineService(
             input.StepAssignees,
             cancellationToken);
 
-        var now = DateTime.UtcNow;
+        var now = dateTimeProvider.UtcNow;
         var instance = new WorkflowInstance
         {
             Id = Guid.NewGuid(),
@@ -508,7 +509,7 @@ public sealed class WorkflowEngineService(
             }
 
             throw new DomainException(
-                "WORKFLOW_INSTANCE_NOT_FOUND",
+                "DOCUMENT_NOT_FOUND",
                 $"Không tìm thấy hồ sơ '{documentId}' thuộc loại '{normalizedTypeCode}'.");
         }
 
@@ -584,6 +585,7 @@ public sealed class WorkflowEngineService(
                 RoundNumber = primaryRound.RoundNumber,
                 WorkflowInstanceId = primaryRound.WorkflowInstanceId,
                 WorkflowDefinitionVersion = primaryRound.WorkflowDefinitionVersion,
+                InstanceVersion = primaryRound.InstanceVersion,
                 Status = primaryRound.Status,
                 CurrentStepOrder = primaryRound.CurrentStepOrder,
                 TotalSteps = primaryRound.TotalSteps,
@@ -720,7 +722,7 @@ public sealed class WorkflowEngineService(
 
         var handler = ResolveHandler(instance.DocumentTypeCode);
         var orderedSteps = instance.Steps.OrderBy(x => x.StepOrder).ToList();
-        var now = DateTime.UtcNow;
+        var now = dateTimeProvider.UtcNow;
 
         step.Decision = decision;
         step.Comment = trimmedComment;
@@ -1176,6 +1178,7 @@ public sealed class WorkflowEngineService(
             RoundNumber = roundNumber,
             WorkflowInstanceId = instance.Id,
             WorkflowDefinitionVersion = instance.WorkflowDefinitionVersion,
+            InstanceVersion = instance.Version,
             Status = instance.Status,
             CurrentStepOrder = instance.CurrentStepOrder,
             TotalSteps = steps.Count,

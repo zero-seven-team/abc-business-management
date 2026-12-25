@@ -18,7 +18,18 @@ public sealed class NotificationOutboxEventHandler(
         PropertyNameCaseInsensitive = true
     };
 
-    public IReadOnlyCollection<string> SupportedEventTypes => OutboxEventTypes.All;
+    private static readonly IReadOnlyList<string> NotificationSupportedEventTypes =
+    [
+        OutboxEventTypes.WorkflowSubmitted,
+        OutboxEventTypes.WorkflowStepApproved,
+        OutboxEventTypes.WorkflowApproved,
+        OutboxEventTypes.WorkflowRejected,
+        OutboxEventTypes.WorkflowRevisionRequested,
+        OutboxEventTypes.ContractActivated,
+        OutboxEventTypes.ContractExpired
+    ];
+
+    public IReadOnlyCollection<string> SupportedEventTypes => NotificationSupportedEventTypes;
 
     public async Task HandleAsync(OutboxEvent outboxEvent, CancellationToken cancellationToken = default)
     {
@@ -265,6 +276,9 @@ public sealed class NotificationOutboxEventHandler(
         documentTypeCode.Trim().ToUpperInvariant() switch
         {
             DocumentTypeCodes.Contract => AuditActionConstants.EntityTypes.Contract,
+            DocumentTypeCodes.PriceList => "PriceList",
+            DocumentTypeCodes.PaymentStatement => "PaymentStatement",
+            DocumentTypeCodes.Addendum => "Addendum",
             _ => documentTypeCode.Trim()
         };
 

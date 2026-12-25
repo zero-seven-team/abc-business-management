@@ -103,7 +103,7 @@ public static class JwtAuthenticationExtensions
 
                         var tokenAuthStamp = context.Principal?.FindFirstValue("auth_stamp");
                         var currentAuthStamp = JwtTokenService.ComputeAuthStamp(userState.CreatedAt, userState.UpdatedAt);
-                        if (!string.IsNullOrWhiteSpace(tokenAuthStamp) &&
+                        if (string.IsNullOrWhiteSpace(tokenAuthStamp) ||
                             !string.Equals(tokenAuthStamp, currentAuthStamp, StringComparison.Ordinal))
                         {
                             context.HttpContext.Items[AuthFailureCodeItemKey] = "TOKEN_REVOKED";

@@ -183,6 +183,17 @@ public sealed class UserService(
             out var department,
             out var newPassword);
 
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock({740202605L})",
+                cancellationToken);
+        }
+
         var user = await dbContext.Users.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
         {
@@ -255,9 +266,18 @@ public sealed class UserService(
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
+            if (transaction is not null)
+            {
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
+            if (transaction is not null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+
             throw new DomainException("USER_CONFLICT", "Địa chỉ email đã được sử dụng bởi tài khoản khác.");
         }
 
@@ -270,6 +290,17 @@ public sealed class UserService(
         CancellationToken cancellationToken = default)
     {
         var newStatus = UserValidator.ValidateStatus(request);
+
+        await using var transaction = dbContext.Database.IsRelational()
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT pg_advisory_xact_lock({740202605L})",
+                cancellationToken);
+        }
 
         var user = await dbContext.Users.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         if (user is null)
@@ -284,6 +315,25 @@ public sealed class UserService(
             throw new DomainException(
                 "SELF_LOCK_FORBIDDEN",
                 "Quản trị viên không thể tự khóa tài khoản đang đăng nhập của chính mình.");
+        }
+
+        if (string.Equals(user.Role, RoleConstants.Admin, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(newStatus, User.LockedStatus, StringComparison.OrdinalIgnoreCase))
+        {
+            var otherActiveAdmins = await dbContext.Users
+                .AsNoTracking()
+                .CountAsync(
+                    x => x.Id != user.Id &&
+                         x.Role == RoleConstants.Admin &&
+                         x.Status == User.ActiveStatus,
+                    cancellationToken);
+
+            if (otherActiveAdmins == 0)
+            {
+                throw new DomainException(
+                    "LAST_ADMIN_LOCK_FORBIDDEN",
+                    "Không thể khóa tài khoản Quản trị viên đang hoạt động cuối cùng trong hệ thống.");
+            }
         }
 
         var previousStatus = user.Status;
@@ -310,6 +360,11 @@ public sealed class UserService(
         });
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        if (transaction is not null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+
         return MapUser(user);
     }
 

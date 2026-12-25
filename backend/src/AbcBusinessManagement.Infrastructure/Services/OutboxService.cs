@@ -31,7 +31,7 @@ public sealed class OutboxService(
         var outboxEvent = new OutboxEvent
         {
             Id = Guid.NewGuid(),
-            EventType = input.EventType.Trim(),
+            EventType = input.EventType.Trim().ToLowerInvariant(),
             AggregateType = input.AggregateType.Trim(),
             AggregateId = input.AggregateId,
             PayloadJson = JsonSerializer.Serialize(input.Payload, SerializerOptions),

@@ -162,7 +162,12 @@ public sealed class AuditLogService(
 
     private AuditLog BuildEntity(AuditLogEntryInput entry)
     {
-        var actorId = entry.ActorId ?? currentUserService.UserId;
+        var isSystemActor = string.Equals(
+            entry.ActorRole,
+            AuditActionConstants.SystemActors.BackgroundJobRole,
+            StringComparison.OrdinalIgnoreCase);
+
+        var actorId = isSystemActor ? entry.ActorId : (entry.ActorId ?? currentUserService.UserId);
         var actorName = !string.IsNullOrWhiteSpace(entry.ActorName)
             ? entry.ActorName.Trim()
             : currentUserService.ActorDisplay;
@@ -192,7 +197,7 @@ public sealed class AuditLogService(
             NewValuesJson = entry.NewValues is null ? null : JsonSerializer.Serialize(entry.NewValues, JsonOptions),
             Note = note,
             TraceId = currentUserService.TraceId,
-            OccurredAt = DateTime.UtcNow
+            OccurredAt = dateTimeProvider.UtcNow
         };
     }
 }

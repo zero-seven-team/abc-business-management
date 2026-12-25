@@ -33,6 +33,15 @@ public sealed class CustomersController(ICustomerService customerService) : Cont
         return Ok(customer);
     }
 
+    [HttpGet("{id:guid}/overview")]
+    [ProducesResponseType(typeof(CustomerOverviewResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetOverview(Guid id, CancellationToken cancellationToken)
+    {
+        var overview = await customerService.GetOverviewAsync(id, cancellationToken);
+        return Ok(overview);
+    }
+
     [HttpPost]
     [Authorize(Roles = RoleConstants.SalesOrAdmin)]
     [ProducesResponseType(typeof(CustomerResponse), StatusCodes.Status201Created)]

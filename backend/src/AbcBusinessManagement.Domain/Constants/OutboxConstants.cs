@@ -25,6 +25,11 @@ public static class OutboxEventTypes
     public const string WorkflowRevisionRequested = "workflow.revision_requested";
     public const string ContractActivated = "contract.activated";
     public const string ContractExpired = "contract.expired";
+    public const string ActualVolumeUnlocked = "actual_volume.unlocked";
+    public const string PriceListActivated = "price_list.activated";
+    public const string PriceListExpired = "price_list.expired";
+    public const string ContractExpiringSoon = "contract.expiring_soon";
+    public const string PriceListExpiringSoon = "price_list.expiring_soon";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -36,10 +41,37 @@ public static class OutboxEventTypes
         ContractActivated,
         ContractExpired
     ];
+
+    public static readonly IReadOnlyList<string> Sprint05EventTypes =
+    [
+        ActualVolumeUnlocked,
+        PriceListActivated,
+        PriceListExpired,
+        ContractExpiringSoon,
+        PriceListExpiringSoon
+    ];
+
+    public static readonly IReadOnlyList<string> AllSupported =
+    [
+        WorkflowSubmitted,
+        WorkflowStepApproved,
+        WorkflowApproved,
+        WorkflowRejected,
+        WorkflowRevisionRequested,
+        ContractActivated,
+        ContractExpired,
+        ActualVolumeUnlocked,
+        PriceListActivated,
+        PriceListExpired,
+        ContractExpiringSoon,
+        PriceListExpiringSoon
+    ];
 }
 
 public static class OutboxAggregateTypes
 {
     public const string WorkflowInstance = "WorkflowInstance";
     public const string Contract = "Contract";
+    public const string PriceList = "PriceList";
+    public const string ActualVolumeRecord = "ActualVolumeRecord";
 }

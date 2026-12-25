@@ -22,9 +22,9 @@ builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
     {
-        Title = "ABC Business Management API - Sprint 04",
+        Title = "ABC Business Management API - Sprint 05",
         Version = "v1",
-        Description = "API quản lý nghiệp vụ kinh doanh, phê duyệt động 2 tầng, Outbox Pattern, thông báo bất đồng bộ và tự động hóa vòng đời hợp đồng - Công ty ABC"
+        Description = "API quản lý nghiệp vụ kinh doanh, hợp đồng, bảng giá dịch vụ, sản lượng thực tế, khách hàng 360°, phê duyệt động 2 tầng, Outbox Pattern và cảnh báo vòng đời - Công ty ABC"
     });
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -76,7 +76,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "ABC Business Management API - Sprint 04 v1");
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "ABC Business Management API - Sprint 05 v1");
     });
 }
 
@@ -89,7 +89,7 @@ app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "Healthy",
     service = "ABC Business Management API",
-    sprint = "Sprint 04"
+    sprint = "Sprint 05"
 })).WithTags("Health");
 
 app.Run();

@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         services.Configure<BackgroundWorkersOptions>(configuration.GetSection(BackgroundWorkersOptions.SectionName));
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
+        services.Configure<ExpiryAlertsOptions>(configuration.GetSection(ExpiryAlertsOptions.SectionName));
         services.AddHttpContextAccessor();
         services.AddSingleton<IDateTimeProvider, SystemDateTimeProvider>();
         services.AddScoped<ICurrentUserService, CurrentUserService>();

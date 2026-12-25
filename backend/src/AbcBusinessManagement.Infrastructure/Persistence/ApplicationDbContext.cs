@@ -18,6 +18,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<OutboxEvent> OutboxEvents => Set<OutboxEvent>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<DocumentCodeSequence> DocumentCodeSequences => Set<DocumentCodeSequence>();
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
+    public DbSet<PriceListItem> PriceListItems => Set<PriceListItem>();
+    public DbSet<ActualVolumeRecord> ActualVolumeRecords => Set<ActualVolumeRecord>();
+    public DbSet<ActualVolumeItem> ActualVolumeItems => Set<ActualVolumeItem>();
 
     public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
         : base(options)

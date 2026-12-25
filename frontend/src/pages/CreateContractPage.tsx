@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Controller, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import axios from 'axios';
@@ -120,6 +120,8 @@ function describeUploadError(problem: ProblemDetailsError): string {
 
 export const CreateContractPage: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const prefillCustomerId = searchParams.get('customerId') ?? '';
   const { user } = useAuth();
   const creatorLabel = user
     ? `${user.fullName} (${user.employeeCode})`
@@ -166,12 +168,25 @@ export const CreateContractPage: React.FC = () => {
     watch,
     reset,
     setError,
+    setValue,
     formState: { errors },
   } = useForm<CreateContractFormValues>({
     resolver: zodResolver(createContractSchema),
-    defaultValues: loadSavedFormDraft(),
+    defaultValues: (() => {
+      const saved = loadSavedFormDraft();
+      if (prefillCustomerId && !saved.customerId) {
+        return { ...saved, customerId: prefillCustomerId };
+      }
+      return saved;
+    })(),
     mode: 'onTouched',
   });
+
+  useEffect(() => {
+    if (prefillCustomerId && !createdContract) {
+      setValue('customerId', prefillCustomerId, { shouldDirty: false });
+    }
+  }, [prefillCustomerId, createdContract, setValue]);
 
   const watchedValues = watch();
   const selectedCustomerId = watchedValues.customerId;
@@ -679,7 +694,7 @@ export const CreateContractPage: React.FC = () => {
         </fieldset>
 
         {/* Cột phải: tệp đính kèm */}
-        <div className="min-w-0 lg:sticky lg:top-6">
+        <div className="min-w-0 lg:sticky lg:top-20">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Tệp đính kèm</CardTitle>
@@ -743,18 +758,20 @@ export const CreateContractPage: React.FC = () => {
             <>
               <Button
                 variant="secondary"
-                onClick={() => navigate(`/contracts/${createdContract.id}`)}
-                disabled={isBusy}
-              >
-                Xem chi tiết hợp đồng
-              </Button>
-              <Button
-                variant="secondary"
                 onClick={() => navigate('/contracts')}
                 disabled={isBusy}
               >
                 Danh sách hợp đồng
               </Button>
+              {phase === 'completed' && (
+                <Button
+                  variant="secondary"
+                  onClick={handleCreateAnother}
+                >
+                  <Plus className="h-4 w-4" />
+                  Tạo hợp đồng khác
+                </Button>
+              )}
               {phase === 'uploading' && (
                 <Button disabled>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -762,15 +779,25 @@ export const CreateContractPage: React.FC = () => {
                 </Button>
               )}
               {phase === 'partial' && (
-                <Button onClick={handleRetryAll}>
-                  <RotateCw className="h-4 w-4" />
-                  {failedCount > 0 ? 'Thử tải lại tệp' : 'Tải tệp lên'}
-                </Button>
+                <>
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate(`/contracts/${createdContract.id}`)}
+                  >
+                    Xem chi tiết hợp đồng
+                  </Button>
+                  <Button onClick={handleRetryAll}>
+                    <RotateCw className="h-4 w-4" />
+                    {failedCount > 0 ? 'Thử tải lại tệp' : 'Tải tệp lên'}
+                  </Button>
+                </>
               )}
               {phase === 'completed' && (
-                <Button onClick={handleCreateAnother}>
-                  <Plus className="h-4 w-4" />
-                  Tạo hợp đồng mới
+                <Button
+                  onClick={() => navigate(`/contracts/${createdContract.id}`)}
+                  data-testid="btn-go-contract-detail"
+                >
+                  Xem chi tiết &amp; gửi duyệt
                 </Button>
               )}
             </>

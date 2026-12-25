@@ -82,7 +82,15 @@ export const SubmitContractModal: React.FC<SubmitContractModalProps> = ({
         if (activeDef) {
           const initialSelections: Record<number, string> = {};
           for (const step of activeDef.steps) {
-            if (step.defaultAssigneeUserId) {
+            const hasValidDefault =
+              Boolean(step.defaultAssigneeUserId) &&
+              assigneeList.some(
+                (a) =>
+                  a.id === step.defaultAssigneeUserId &&
+                  a.role === step.requiredRole
+              );
+
+            if (hasValidDefault && step.defaultAssigneeUserId) {
               initialSelections[step.stepOrder] = step.defaultAssigneeUserId;
             } else {
               const firstMatching = assigneeList.find(

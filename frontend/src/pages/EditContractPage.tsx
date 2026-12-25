@@ -164,22 +164,30 @@ export const EditContractPage: React.FC = () => {
           serviceTerms: contractData.serviceTerms,
         };
 
-        // Khôi phục bản nhập tạm trong sessionStorage nếu có
+        reset(baseValues);
+
+        // Khôi phục bản nhập tạm trong sessionStorage nếu có (giữ nguyên defaultValues để bảo toàn isDirty)
         try {
           const raw = sessionStorage.getItem(storageKey);
           if (raw) {
-            const parsed = JSON.parse(raw) as Partial<CreateContractFormValues>;
-            reset({
-              ...baseValues,
-              ...parsed,
-            });
-            return;
+            const parsed = JSON.parse(raw) as Partial<
+              CreateContractFormValues & { note?: string }
+            >;
+            const { note: savedNote, ...savedForm } = parsed;
+            if (typeof savedNote === 'string') {
+              setNote(savedNote);
+            }
+            reset(
+              {
+                ...baseValues,
+                ...savedForm,
+              },
+              { keepDefaultValues: true }
+            );
           }
         } catch {
           // Bỏ qua lỗi sessionStorage
         }
-
-        reset(baseValues);
       })
       .catch((err) => {
         if (axios.isCancel(err)) return;
@@ -201,21 +209,32 @@ export const EditContractPage: React.FC = () => {
   const hasUnsavedChanges =
     isDirty || items.some((x) => x.status !== 'uploaded') || note.trim().length > 0;
 
-  // Lưu tạm vào sessionStorage theo từng hợp đồng
+  // Lưu tạm cả giá trị form và ghi chú lý do chỉnh sửa vào sessionStorage
   useEffect(() => {
     if (!contract || !isContractEditableStatus(contract.status) || !storageKey) {
       return;
     }
-    const subscription = watch((values) => {
-      if (!isDirty) return;
+    const persistDraft = (values: Partial<CreateContractFormValues>) => {
+      if (!isDirty && note.trim().length === 0) return;
       try {
-        sessionStorage.setItem(storageKey, JSON.stringify(values));
+        sessionStorage.setItem(
+          storageKey,
+          JSON.stringify({ ...values, note })
+        );
       } catch {
         // Bỏ qua lỗi sessionStorage
       }
+    };
+
+    if (isDirty || note.trim().length > 0) {
+      persistDraft(watch());
+    }
+
+    const subscription = watch((values) => {
+      persistDraft(values);
     });
     return () => subscription.unsubscribe();
-  }, [contract, isDirty, storageKey, watch]);
+  }, [contract, isDirty, note, storageKey, watch]);
 
   // Cảnh báo khi đóng/tải lại trang lúc có thay đổi chưa lưu
   useEffect(() => {
@@ -775,7 +794,7 @@ export const EditContractPage: React.FC = () => {
         </fieldset>
 
         {/* Cột phải: Quản lý tệp hiện có + Tải thêm tệp */}
-        <div className="min-w-0 space-y-4 lg:sticky lg:top-6">
+        <div className="min-w-0 space-y-4 lg:sticky lg:top-20">
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">

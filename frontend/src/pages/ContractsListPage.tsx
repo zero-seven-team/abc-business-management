@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Edit3,
@@ -31,26 +34,40 @@ import { extractProblemDetails } from '@/services/apiClient';
 import {
   CONTRACT_STATUS_LIST,
   isContractEditableStatus,
+  type ContractQueryParams,
   type ContractSummary,
   type Customer,
 } from '@/types/contract';
-import { formatCurrencyVND, formatDateVN } from '@/lib/utils';
+import {
+  formatCurrencyVND,
+  formatDateVN,
+  stripEmployeeCodePrefix,
+} from '@/lib/utils';
+
+type SortField = NonNullable<ContractQueryParams['sortBy']>;
 
 export const ContractsListPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { hasRole } = useAuth();
   const canEditContracts = hasRole('Sales', 'Admin');
 
   const urlSearch = searchParams.get('search') ?? '';
+  const urlCustomerId = searchParams.get('customerId') ?? '';
+  const urlStatus = searchParams.get('status') ?? '';
+
   const [searchInput, setSearchInput] = useState(urlSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(urlSearch.trim());
-  const [customerId, setCustomerId] = useState(
-    searchParams.get('customerId') ?? ''
-  );
-  const [status, setStatus] = useState(searchParams.get('status') ?? '');
+  const [customerId, setCustomerId] = useState(urlCustomerId);
+  const [status, setStatus] = useState(urlStatus);
+  const [sortBy, setSortBy] = useState<SortField>('createdAt');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [flashToast, setFlashToast] = useState<string | null>(
+    (location.state as { toastMessage?: string } | null)?.toastMessage ?? null
+  );
 
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [contracts, setContracts] = useState<ContractSummary[]>([]);
@@ -59,12 +76,20 @@ export const ContractsListPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Đồng bộ khi người dùng tìm kiếm từ ô Search trên Header
+  // Đồng bộ khi chuyển hướng từ Header Search, CustomersPage hoặc KPI Dashboard
   useEffect(() => {
     setSearchInput(urlSearch);
     setDebouncedSearch(urlSearch.trim());
+    setCustomerId(urlCustomerId);
+    setStatus(urlStatus);
     setPage(1);
-  }, [urlSearch]);
+  }, [urlSearch, urlCustomerId, urlStatus]);
+
+  useEffect(() => {
+    if (!flashToast) return;
+    const timer = window.setTimeout(() => setFlashToast(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [flashToast]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -96,8 +121,8 @@ export const ContractsListPage: React.FC = () => {
         status: status || undefined,
         page,
         pageSize,
-        sortBy: 'createdAt',
-        sortDir: 'desc',
+        sortBy,
+        sortDir,
       },
       controller.signal
     )
@@ -116,7 +141,28 @@ export const ContractsListPage: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [debouncedSearch, customerId, status, page, pageSize]);
+  }, [debouncedSearch, customerId, status, page, pageSize, sortBy, sortDir]);
+
+  const toggleSort = (field: SortField) => {
+    if (sortBy === field) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortBy(field);
+      setSortDir(field === 'contractCode' ? 'asc' : 'desc');
+    }
+    setPage(1);
+  };
+
+  const renderSortIcon = (field: SortField) => {
+    if (sortBy !== field) {
+      return <ArrowUpDown className="h-3 w-3 text-slate-400" />;
+    }
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3 w-3 text-[#1D4ED8]" />
+    ) : (
+      <ArrowDown className="h-3 w-3 text-[#1D4ED8]" />
+    );
+  };
 
   const hasFilters = Boolean(searchInput.trim() || customerId || status);
 
@@ -141,8 +187,11 @@ export const ContractsListPage: React.FC = () => {
             Danh sách hợp đồng
           </h1>
           {!loading && (
-            <span className="font-mono text-xs text-slate-500 tabular-nums">
-              {totalItems} hồ sơ
+            <span className="text-xs text-slate-500 whitespace-nowrap">
+              <span className="font-mono font-medium tabular-nums text-slate-700">
+                {totalItems}
+              </span>{' '}
+              hồ sơ
             </span>
           )}
         </div>
@@ -158,6 +207,8 @@ export const ContractsListPage: React.FC = () => {
           </Button>
         )}
       </div>
+
+      {flashToast && <Alert variant="success">{flashToast}</Alert>}
 
       <Card>
         {/* Filter Toolbar */}
@@ -271,20 +322,52 @@ export const ContractsListPage: React.FC = () => {
                   <thead>
                     <tr className="border-b border-slate-200/80 bg-[#F8FAFC] text-xs font-medium text-slate-500">
                       <th className="py-2.5 pl-4 pr-2.5 whitespace-nowrap">
-                        Mã hợp đồng
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('contractCode')}
+                          className="inline-flex cursor-pointer items-center gap-1 hover:text-slate-900"
+                        >
+                          <span>Mã hợp đồng</span>
+                          {renderSortIcon('contractCode')}
+                        </button>
                       </th>
                       <th className="py-2.5 px-2.5">
                         Tên hợp đồng &amp; Khách hàng
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">Hiệu lực</th>
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('effectiveFrom')}
+                          className="inline-flex cursor-pointer items-center gap-1 hover:text-slate-900"
+                        >
+                          <span>Hiệu lực</span>
+                          {renderSortIcon('effectiveFrom')}
+                        </button>
+                      </th>
                       <th className="py-2.5 px-2.5 text-right whitespace-nowrap">
-                        Giá trị (VND)
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('contractValue')}
+                          className="ml-auto inline-flex cursor-pointer items-center gap-1 hover:text-slate-900"
+                        >
+                          <span>Giá trị</span>
+                          {renderSortIcon('contractValue')}
+                        </button>
                       </th>
                       <th className="py-2.5 px-2.5 whitespace-nowrap">Trạng thái</th>
                       <th className="py-2.5 px-2 text-center whitespace-nowrap">
                         Tệp
                       </th>
-                      <th className="py-2.5 px-2.5 whitespace-nowrap">Cập nhật</th>
+                      <th className="py-2.5 px-2.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort('createdAt')}
+                          className="inline-flex cursor-pointer items-center gap-1 hover:text-slate-900"
+                        >
+                          <span>Cập nhật</span>
+                          {renderSortIcon('createdAt')}
+                        </button>
+                      </th>
                       <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">
                         Thao tác
                       </th>
@@ -337,6 +420,23 @@ export const ContractsListPage: React.FC = () => {
                             <Badge variant={getContractBadgeVariant(item.status)}>
                               {getContractStatusLabel(item.status)}
                             </Badge>
+                            {(item.status === 'Submitted' ||
+                              item.status === 'UnderReview') &&
+                              item.currentAssigneeName && (
+                                <div
+                                  className="mt-1 max-w-[180px] truncate text-[11px] text-slate-500"
+                                  title={`${item.currentStepName ? `${item.currentStepName} — ` : ''}${item.currentAssigneeName}`}
+                                  data-testid={`contract-holder-${item.contractCode}`}
+                                >
+                                  Chờ:{' '}
+                                  {stripEmployeeCodePrefix(
+                                    item.currentAssigneeName
+                                  )}
+                                  {item.currentStepOrder && item.totalSteps
+                                    ? ` (${item.currentStepOrder}/${item.totalSteps})`
+                                    : ''}
+                                </div>
+                              )}
                           </td>
                           <td className="py-2.5 px-2 text-center whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-600 tabular-nums">

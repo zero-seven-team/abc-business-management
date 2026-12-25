@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import {
   AlertTriangle,
@@ -12,15 +12,13 @@ import {
   Download,
   Edit3,
   FileText,
-  GitBranch,
   Loader2,
   Lock,
-  MessageSquareText,
   Paperclip,
   RotateCcw,
   Send,
+  Trash2,
   User as UserIcon,
-  UserCheck,
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -34,79 +32,45 @@ import {
   Badge,
   getContractBadgeVariant,
   getContractStatusLabel,
-  type BadgeProps,
 } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { SubmitContractModal } from '@/components/approvals/SubmitContractModal';
 import { ApprovalDecisionModal } from '@/components/approvals/ApprovalDecisionModal';
+import { ApprovalProgressTimeline } from '@/components/approvals/ApprovalProgressTimeline';
 import { useAuth } from '@/context/AuthContext';
 import {
   cloneContract,
+  deleteContractDraft,
   downloadContractAttachment,
   getContractById,
 } from '@/services/contractService';
-import { getWorkflowInstancesByDocument } from '@/services/approvalService';
 import { extractProblemDetails } from '@/services/apiClient';
 import {
   isContractEditableStatus,
   type ContractDetail,
 } from '@/types/contract';
-import { getRoleMetadata } from '@/types/auth';
-import {
-  getWorkflowInstanceStatusLabel,
-  getWorkflowStepStatusLabel,
-  type WorkflowDecision,
-  type WorkflowInstance,
+import type {
+  DocumentApprovalProgress,
+  WorkflowDecision,
 } from '@/types/workflow';
 import { formatFileSize } from '@/lib/contractSchema';
 import {
-  cn,
   formatCurrencyVND,
   formatDateTimeVN,
   formatDateVN,
 } from '@/lib/utils';
 
-function getStepBadgeVariant(status: string): BadgeProps['variant'] {
-  switch (status) {
-    case 'InProgress':
-      return 'Submitted';
-    case 'Approved':
-      return 'Approved';
-    case 'Rejected':
-      return 'Rejected';
-    case 'RevisionRequested':
-      return 'RevisionRequested';
-    case 'Skipped':
-      return 'Inactive';
-    default:
-      return 'Draft';
-  }
-}
-
-function getInstanceBadgeVariant(status: string): BadgeProps['variant'] {
-  switch (status) {
-    case 'InProgress':
-      return 'UnderReview';
-    case 'Approved':
-      return 'Approved';
-    case 'Rejected':
-      return 'Rejected';
-    case 'RevisionRequested':
-      return 'RevisionRequested';
-    default:
-      return 'Inactive';
-  }
-}
-
 export const ContractDetailPage: React.FC = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParamsSafe();
   const navigate = useNavigate();
   const { hasRole } = useAuth();
   const canManageContracts = hasRole('Sales', 'Admin');
 
   const [contract, setContract] = useState<ContractDetail | null>(null);
-  const [instances, setInstances] = useState<WorkflowInstance[]>([]);
-  const [selectedInstanceId, setSelectedInstanceId] = useState<string>('');
+  const [progress, setProgress] = useState<DocumentApprovalProgress | null>(
+    null
+  );
+  const [progressRefreshKey, setProgressRefreshKey] = useState(0);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -115,6 +79,10 @@ export const ContractDetailPage: React.FC = () => {
 
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
   const [cloning, setCloning] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingDraft, setDeletingDraft] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const [actionToast, setActionToast] = useState<{
     variant: 'success' | 'danger';
     message: string;
@@ -122,13 +90,14 @@ export const ContractDetailPage: React.FC = () => {
 
   const [decisionModal, setDecisionModal] = useState<{
     decision: WorkflowDecision;
-    instance: WorkflowInstance;
+    instanceId: string;
+    instanceVersion: number;
     stepId: string;
     stepOrder: number;
     stepName: string;
   } | null>(null);
 
-  const loadContractAndWorkflows = useCallback(
+  const loadContract = useCallback(
     async (signal?: AbortSignal) => {
       if (!id) {
         setError('Không xác định được mã định danh hợp đồng.');
@@ -139,15 +108,8 @@ export const ContractDetailPage: React.FC = () => {
       setLoading(true);
       setError(null);
       try {
-        const [contractData, workflowData] = await Promise.all([
-          getContractById(id, signal),
-          getWorkflowInstancesByDocument('CONTRACT', id, signal).catch(
-            () => [] as WorkflowInstance[]
-          ),
-        ]);
+        const contractData = await getContractById(id, signal);
         setContract(contractData);
-        setInstances(workflowData);
-        setSelectedInstanceId(workflowData[0]?.id ?? '');
       } catch (err) {
         if (axios.isCancel(err)) return;
         const problem = extractProblemDetails(err);
@@ -159,11 +121,20 @@ export const ContractDetailPage: React.FC = () => {
     [id]
   );
 
+  const reloadAll = useCallback(() => {
+    void loadContract();
+    setProgressRefreshKey((k) => k + 1);
+  }, [loadContract]);
+
   useEffect(() => {
     const controller = new AbortController();
-    void loadContractAndWorkflows(controller.signal);
+    void loadContract(controller.signal);
     return () => controller.abort();
-  }, [loadContractAndWorkflows]);
+  }, [loadContract]);
+
+  const handleProgressLoaded = useCallback((data: DocumentApprovalProgress) => {
+    setProgress(data);
+  }, []);
 
   const showToast = (variant: 'success' | 'danger', message: string) => {
     setActionToast({ variant, message });
@@ -172,47 +143,29 @@ export const ContractDetailPage: React.FC = () => {
     }, 6000);
   };
 
-  const latestInstance = instances[0] ?? null;
-
-  const displayedInstance = useMemo(
-    () =>
-      instances.find((inst) => inst.id === selectedInstanceId) ??
-      latestInstance,
-    [instances, selectedInstanceId, latestInstance]
-  );
-
-  const activeStep = useMemo(() => {
-    if (!latestInstance || latestInstance.status !== 'InProgress') return null;
-    return (
-      latestInstance.steps.find(
-        (s) =>
-          s.status === 'InProgress' &&
-          s.stepOrder === latestInstance.currentStepOrder
-      ) ?? null
-    );
-  }, [latestInstance]);
+  const latestRound = progress?.rounds[0] ?? null;
+  const activeRound = progress?.activeRound ?? null;
+  const activeStep = progress?.currentStep ?? null;
 
   const latestRevisionStep = useMemo(() => {
-    if (!latestInstance || latestInstance.status !== 'RevisionRequested') {
-      return null;
-    }
+    if (!latestRound || latestRound.status !== 'RevisionRequested') return null;
     return (
-      latestInstance.steps.find((s) => s.status === 'RevisionRequested') ?? null
+      latestRound.steps.find((s) => s.status === 'RevisionRequested') ?? null
     );
-  }, [latestInstance]);
+  }, [latestRound]);
 
   const latestRejectedStep = useMemo(() => {
-    if (!latestInstance || latestInstance.status !== 'Rejected') return null;
-    return latestInstance.steps.find((s) => s.status === 'Rejected') ?? null;
-  }, [latestInstance]);
+    if (!latestRound || latestRound.status !== 'Rejected') return null;
+    return latestRound.steps.find((s) => s.status === 'Rejected') ?? null;
+  }, [latestRound]);
 
   const finalApprovedStep = useMemo(() => {
-    if (!latestInstance || latestInstance.status !== 'Approved') return null;
-    const approvedSteps = latestInstance.steps.filter(
+    if (!latestRound || latestRound.status !== 'Approved') return null;
+    const approvedSteps = latestRound.steps.filter(
       (s) => s.status === 'Approved'
     );
     return approvedSteps[approvedSteps.length - 1] ?? null;
-  }, [latestInstance]);
+  }, [latestRound]);
 
   const handleDownload = async (attachmentId: string, fileName: string) => {
     if (!contract) return;
@@ -239,6 +192,27 @@ export const ContractDetailPage: React.FC = () => {
       showToast('danger', problem.detail || problem.title);
     } finally {
       setCloning(false);
+    }
+  };
+
+  const handleConfirmDeleteDraft = async () => {
+    if (!contract || deletingDraft) return;
+    setDeletingDraft(true);
+    setDeleteError(null);
+    try {
+      await deleteContractDraft(contract.id);
+      setDeleteModalOpen(false);
+      navigate('/contracts', {
+        replace: true,
+        state: {
+          toastMessage: `Đã xóa hợp đồng bản nháp ${contract.contractCode}.`,
+        },
+      });
+    } catch (err) {
+      const problem = extractProblemDetails(err);
+      setDeleteError(problem.detail || problem.title);
+    } finally {
+      setDeletingDraft(false);
     }
   };
 
@@ -272,6 +246,11 @@ export const ContractDetailPage: React.FC = () => {
   const isRejected = contract.status === 'Rejected';
   const isApproved =
     contract.status === 'Approved' || contract.status === 'Active';
+  const canDeleteDraft =
+    canManageContracts &&
+    contract.status === 'Draft' &&
+    progress !== null &&
+    !progress.hasWorkflow;
 
   return (
     <div className="space-y-4">
@@ -329,9 +308,13 @@ export const ContractDetailPage: React.FC = () => {
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="font-medium text-slate-900">
-                      <span className="font-mono text-[#1D4ED8]">
+                      <Link
+                        to={`/customers?search=${encodeURIComponent(contract.customerCode)}`}
+                        className="font-mono text-[#1D4ED8] hover:underline"
+                        title="Xem thông tin khách hàng"
+                      >
                         {contract.customerCode}
-                      </span>{' '}
+                      </Link>{' '}
                       — {contract.customerName}
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
@@ -385,163 +368,23 @@ export const ContractDetailPage: React.FC = () => {
 
               <div>
                 <div className="text-slate-500">Giá trị hợp đồng</div>
-                <div className="mt-1 font-mono text-base font-semibold text-slate-900 tabular-nums">
-                  {formatCurrencyVND(contract.contractValue)}{' '}
-                  <span className="font-sans text-xs font-normal text-slate-500">
-                    {contract.currency || 'VND'}
-                  </span>
+                <div
+                  className="mt-1 font-mono text-base font-semibold text-slate-900 tabular-nums"
+                  data-testid="contract-detail-value"
+                >
+                  {formatCurrencyVND(contract.contractValue)}
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Tiến độ & Lịch sử Phê duyệt */}
-          {instances.length > 0 && displayedInstance && (
-            <Card data-testid="contract-approval-timeline-card">
-              <CardHeader className="flex flex-col gap-2.5 border-b border-slate-200/80 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <CardTitle className="flex items-center gap-2 text-[15px]">
-                  <GitBranch
-                    className="h-4 w-4 text-[#1D4ED8]"
-                    strokeWidth={1.65}
-                  />
-                  <span>Tiến độ &amp; Lịch sử phê duyệt</span>
-                  <Badge variant={getInstanceBadgeVariant(displayedInstance.status)}>
-                    {getWorkflowInstanceStatusLabel(displayedInstance.status)}
-                  </Badge>
-                </CardTitle>
-
-                {instances.length > 1 && (
-                  <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-100/80 p-0.5">
-                    {instances.map((inst, idx) => {
-                      const roundNumber = instances.length - idx;
-                      const isCurrent = inst.id === displayedInstance.id;
-                      return (
-                        <button
-                          key={inst.id}
-                          type="button"
-                          onClick={() => setSelectedInstanceId(inst.id)}
-                          className={cn(
-                            'cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors',
-                            isCurrent
-                              ? 'bg-white text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                              : 'text-slate-600 hover:text-slate-900'
-                          )}
-                        >
-                          Vòng {roundNumber}
-                          {idx === 0 ? ' (Mới nhất)' : ''}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardHeader>
-
-              <CardContent className="space-y-3 p-5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                  <span>
-                    Người trình duyệt:{' '}
-                    <strong className="font-medium text-slate-800">
-                      {displayedInstance.submittedByName}
-                    </strong>
-                  </span>
-                  <span className="font-mono tabular-nums">
-                    Gửi lúc {formatDateTimeVN(displayedInstance.submittedAt)}
-                    {displayedInstance.completedAt
-                      ? ` · Kết thúc ${formatDateTimeVN(
-                          displayedInstance.completedAt
-                        )}`
-                      : ''}
-                  </span>
-                </div>
-
-                <ol className="space-y-2.5">
-                  {displayedInstance.steps.map((step) => {
-                    const roleMeta = getRoleMetadata(step.requiredRole);
-                    const isActive = step.status === 'InProgress';
-                    return (
-                      <li
-                        key={step.id}
-                        data-testid={`workflow-step-item-${step.stepOrder}`}
-                        className={cn(
-                          'rounded-lg border px-4 py-3 transition-colors',
-                          isActive
-                            ? 'border-amber-200 bg-amber-50/40'
-                            : 'border-slate-200/80 bg-[#F8FAFC]'
-                        )}
-                      >
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="flex min-w-0 items-start gap-2.5">
-                            <span
-                              className={cn(
-                                'mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs font-semibold',
-                                step.status === 'Approved'
-                                  ? 'bg-emerald-100 text-emerald-800'
-                                  : step.status === 'Rejected'
-                                  ? 'bg-red-100 text-red-700'
-                                  : step.status === 'RevisionRequested'
-                                  ? 'bg-rose-100 text-rose-700'
-                                  : isActive
-                                  ? 'bg-amber-100 text-amber-800'
-                                  : 'bg-slate-200/80 text-slate-600'
-                              )}
-                            >
-                              {step.stepOrder}
-                            </span>
-
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium text-slate-900">
-                                  {step.stepName}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'rounded px-1.5 py-0.5 text-[10.5px] font-medium',
-                                    roleMeta.badgeClass
-                                  )}
-                                >
-                                  {roleMeta.label}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-                                <span className="inline-flex items-center gap-1">
-                                  <UserCheck className="h-3 w-3 text-slate-400" />
-                                  <span>Phân công: {step.assigneeName}</span>
-                                </span>
-                                {step.actedAt && (
-                                  <span className="font-mono text-slate-500 tabular-nums">
-                                    Xử lý lúc {formatDateTimeVN(step.actedAt)}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <Badge
-                            variant={getStepBadgeVariant(step.status)}
-                            className="shrink-0"
-                          >
-                            {getWorkflowStepStatusLabel(step.status)}
-                          </Badge>
-                        </div>
-
-                        {step.comment && (
-                          <div className="mt-2.5 flex items-start gap-2 rounded-md border border-slate-200/80 bg-white px-3 py-2 text-[11.5px] text-slate-700">
-                            <MessageSquareText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
-                            <div className="min-w-0 leading-relaxed">
-                              <span className="font-medium text-slate-900">
-                                {step.actedByName || step.assigneeName}:
-                              </span>{' '}
-                              {step.comment}
-                            </div>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              </CardContent>
-            </Card>
-          )}
+          {/* Tiến độ phê duyệt dùng chung đa chứng từ */}
+          <ApprovalProgressTimeline
+            documentTypeCode="CONTRACT"
+            documentId={contract.id}
+            refreshKey={progressRefreshKey}
+            onProgressLoaded={handleProgressLoaded}
+          />
 
           {/* Điều khoản thanh toán & dịch vụ */}
           <Card>
@@ -638,8 +481,8 @@ export const ContractDetailPage: React.FC = () => {
           </Card>
         </div>
 
-        {/* Cột phụ (4/12 sticky) */}
-        <div className="space-y-4 lg:sticky lg:top-6 lg:col-span-4">
+        {/* Cột phụ (4/12 sticky bên dưới Header 56px) */}
+        <div className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
           {/* Thẻ Tác vụ hồ sơ theo trạng thái & ngữ cảnh người duyệt */}
           <Card>
             <CardHeader className="border-b border-[#E2E8F0] px-5 py-3.5">
@@ -692,12 +535,27 @@ export const ContractDetailPage: React.FC = () => {
                     <Edit3 className="h-4 w-4" />
                     <span>Chỉnh sửa hợp đồng</span>
                   </Button>
+
+                  {canDeleteDraft && (
+                    <Button
+                      variant="secondary"
+                      className="w-full border-rose-200 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteModalOpen(true);
+                      }}
+                      data-testid="btn-delete-draft-contract"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>Xóa bản nháp</span>
+                    </Button>
+                  )}
                 </>
               )}
 
               {/* Trường hợp 2: Đang trong luồng phê duyệt (Submitted / UnderReview) */}
               {isInApprovalFlow &&
-                latestInstance &&
+                activeRound &&
                 activeStep &&
                 activeStep.canCurrentUserAct && (
                   <div
@@ -717,8 +575,9 @@ export const ContractDetailPage: React.FC = () => {
                       onClick={() =>
                         setDecisionModal({
                           decision: 'Approve',
-                          instance: latestInstance,
-                          stepId: activeStep.id,
+                          instanceId: activeRound.workflowInstanceId,
+                          instanceVersion: activeRound.instanceVersion,
+                          stepId: activeStep.stepInstanceId,
                           stepOrder: activeStep.stepOrder,
                           stepName: activeStep.stepName,
                         })
@@ -735,8 +594,9 @@ export const ContractDetailPage: React.FC = () => {
                       onClick={() =>
                         setDecisionModal({
                           decision: 'RequestRevision',
-                          instance: latestInstance,
-                          stepId: activeStep.id,
+                          instanceId: activeRound.workflowInstanceId,
+                          instanceVersion: activeRound.instanceVersion,
+                          stepId: activeStep.stepInstanceId,
                           stepOrder: activeStep.stepOrder,
                           stepName: activeStep.stepName,
                         })
@@ -753,8 +613,9 @@ export const ContractDetailPage: React.FC = () => {
                       onClick={() =>
                         setDecisionModal({
                           decision: 'Reject',
-                          instance: latestInstance,
-                          stepId: activeStep.id,
+                          instanceId: activeRound.workflowInstanceId,
+                          instanceVersion: activeRound.instanceVersion,
+                          stepId: activeStep.stepInstanceId,
                           stepOrder: activeStep.stepOrder,
                           stepName: activeStep.stepName,
                         })
@@ -845,7 +706,11 @@ export const ContractDetailPage: React.FC = () => {
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-900">
                   <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-[#16A34A]" />
-                    <span>Đã hoàn tất phê duyệt nội bộ</span>
+                    <span>
+                      {contract.status === 'Active'
+                        ? 'Hợp đồng đang có hiệu lực'
+                        : 'Đã hoàn tất phê duyệt nội bộ'}
+                    </span>
                   </div>
                   {finalApprovedStep && (
                     <div className="mt-1.5 text-[11px] text-emerald-800">
@@ -863,7 +728,7 @@ export const ContractDetailPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Trường hợp 5: Không phải Sales/Admin xem bản nháp hoặc các trạng thái khóa khác */}
+              {/* Trường hợp 5: Trạng thái khóa khác hoặc vai trò chỉ xem */}
               {!isInApprovalFlow &&
                 !isRejected &&
                 !isApproved &&
@@ -893,7 +758,7 @@ export const ContractDetailPage: React.FC = () => {
             </CardContent>
           </Card>
 
-          {/* Thẻ Thông tin kiểm toán */}
+          {/* Thẻ Lịch sử cập nhật */}
           <Card>
             <CardHeader className="border-b border-[#E2E8F0] px-5 py-3.5">
               <CardTitle className="text-sm">Lịch sử cập nhật</CardTitle>
@@ -948,7 +813,7 @@ export const ContractDetailPage: React.FC = () => {
             'success',
             `Đã gửi duyệt hợp đồng ${res.contractCode}. Hồ sơ đang chờ xử lý tại Bước 1.`
           );
-          void loadContractAndWorkflows();
+          reloadAll();
         }}
       />
 
@@ -957,15 +822,17 @@ export const ContractDetailPage: React.FC = () => {
         <ApprovalDecisionModal
           open={Boolean(decisionModal)}
           decision={decisionModal.decision}
-          instanceId={decisionModal.instance.id}
+          instanceId={decisionModal.instanceId}
           stepInstanceId={decisionModal.stepId}
           stepOrder={decisionModal.stepOrder}
           stepName={decisionModal.stepName}
           documentCode={contract.contractCode}
           documentTitle={contract.contractName}
-          expectedVersion={decisionModal.instance.version}
+          customerName={contract.customerName}
+          documentValue={contract.contractValue}
+          expectedVersion={decisionModal.instanceVersion}
           onClose={() => setDecisionModal(null)}
-          onConflictReload={() => void loadContractAndWorkflows()}
+          onConflictReload={reloadAll}
           onSuccess={(result) => {
             const label =
               decisionModal.decision === 'Approve'
@@ -980,10 +847,73 @@ export const ContractDetailPage: React.FC = () => {
                 result.documentStatus
               )}.`
             );
-            void loadContractAndWorkflows();
+            reloadAll();
           }}
         />
+      )}
+
+      {/* Modal Xác nhận Xóa bản nháp */}
+      {deleteModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-contract-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
+            <div className="flex shrink-0 items-start gap-3.5 px-6 pt-5 pb-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-[#DC2626]">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2
+                  id="delete-contract-dialog-title"
+                  className="text-base font-semibold text-slate-900"
+                >
+                  Xác nhận xóa hợp đồng bản nháp
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Hợp đồng{' '}
+                  <strong className="font-mono text-slate-900">
+                    {contract.contractCode}
+                  </strong>{' '}
+                  cùng toàn bộ tệp đính kèm sẽ bị xóa vĩnh viễn và được ghi nhận
+                  vào nhật ký hệ thống. Thao tác này không thể hoàn tác.
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="px-6 pb-2">
+                <Alert variant="danger">{deleteError}</Alert>
+              </div>
+            )}
+
+            <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-slate-200/80 bg-[#F8FAFC] px-6 py-3.5">
+              <Button
+                variant="secondary"
+                disabled={deletingDraft}
+                onClick={() => setDeleteModalOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                variant="danger"
+                disabled={deletingDraft}
+                onClick={() => void handleConfirmDeleteDraft()}
+                data-testid="btn-confirm-delete-draft"
+              >
+                {deletingDraft && <Loader2 className="h-4 w-4 animate-spin" />}
+                <span>Xóa vĩnh viễn</span>
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
 };
+
+function useParamsSafe(): { id?: string } {
+  return useParams<{ id: string }>();
+}

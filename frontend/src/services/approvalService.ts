@@ -3,6 +3,7 @@ import type { PagedResult } from '@/types/common';
 import type {
   ApprovalActionResult,
   ApprovalDecisionRequest,
+  DocumentApprovalProgress,
   PendingApprovalItem,
   PendingApprovalQueryParams,
   WorkflowInstance,
@@ -53,6 +54,21 @@ export async function getWorkflowInstancesByDocument(
 ): Promise<WorkflowInstance[]> {
   const response = await apiClient.get<WorkflowInstance[]>(
     '/approvals/by-document',
+    {
+      params: { documentTypeCode, documentId },
+      signal,
+    }
+  );
+  return response.data;
+}
+
+export async function getDocumentApprovalProgress(
+  documentTypeCode: string,
+  documentId: string,
+  signal?: AbortSignal
+): Promise<DocumentApprovalProgress> {
+  const response = await apiClient.get<DocumentApprovalProgress>(
+    '/approvals/progress',
     {
       params: { documentTypeCode, documentId },
       signal,

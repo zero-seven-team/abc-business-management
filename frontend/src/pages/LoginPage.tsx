@@ -237,6 +237,13 @@ export const LoginPage: React.FC = () => {
                 </Alert>
               )}
 
+              {reason === 'revoked' && !serverError && (
+                <Alert variant="warning" data-testid="session-revoked-alert">
+                  Thông tin tài khoản hoặc phân quyền đã được quản trị viên cập
+                  nhật. Vui lòng đăng nhập lại.
+                </Alert>
+              )}
+
               {reason === 'locked' && !serverError && (
                 <Alert variant="danger" data-testid="account-locked-alert">
                   Tài khoản của bạn đã bị khóa bởi quản trị viên. Vui lòng liên
@@ -337,7 +344,7 @@ export const LoginPage: React.FC = () => {
             </form>
           </div>
 
-          <p className="text-center text-xs text-slate-500">
+          <p className="text-balance text-center text-xs text-slate-500">
             Cần cấp lại mật khẩu hoặc điều chỉnh phân quyền? Liên hệ Quản trị hệ
             thống.
           </p>

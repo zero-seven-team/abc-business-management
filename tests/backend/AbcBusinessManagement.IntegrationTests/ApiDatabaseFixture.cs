@@ -20,12 +20,16 @@ public sealed class ApiDatabaseFixture : WebApplicationFactory<Program>, IAsyncL
 {
     public const string ConnectionEnvironmentVariable = "TEST_POSTGRES_CONNECTION";
 
+    private readonly string tempUploadDirectory =
+        Path.Combine(Path.GetTempPath(), $"abc-it-uploads-{Guid.NewGuid():N}");
+
     private PostgreSqlContainer? container;
     private string? adminConnectionString;
     private string? databaseName;
     private string salesAccessToken = string.Empty;
 
     public string ConnectionString { get; private set; } = string.Empty;
+    public string UploadDirectory => tempUploadDirectory;
 
     public ApplicationDbContext CreateDbContext() => new(
         new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(ConnectionString).Options);
@@ -60,6 +64,8 @@ public sealed class ApiDatabaseFixture : WebApplicationFactory<Program>, IAsyncL
 
     async Task IAsyncLifetime.InitializeAsync()
     {
+        Directory.CreateDirectory(tempUploadDirectory);
+
         var external = Environment.GetEnvironmentVariable(ConnectionEnvironmentVariable);
 
         if (!string.IsNullOrWhiteSpace(external))
@@ -97,15 +103,25 @@ public sealed class ApiDatabaseFixture : WebApplicationFactory<Program>, IAsyncL
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:DefaultConnection", ConnectionString);
-        builder.UseSetting("Jwt:SigningKey", "AbcBusinessManagement-IntegrationTests-SigningKey-32Chars!");
-        builder.UseSetting("BackgroundWorkers:EnableOutboxWorker", "false");
-        builder.UseSetting("BackgroundWorkers:EnableContractLifecycleWorker", "false");
+        builder.UseSetting("FileStorage:UploadPath", tempUploadDirectory);
     }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
         NpgsqlConnection.ClearAllPools();
+
+        try
+        {
+            if (Directory.Exists(tempUploadDirectory))
+            {
+                Directory.Delete(tempUploadDirectory, recursive: true);
+            }
+        }
+        catch
+        {
+            // Bỏ qua lỗi dọn thư mục tạm nếu OS còn giữ handle ngắn hạn
+        }
 
         if (container is not null)
         {

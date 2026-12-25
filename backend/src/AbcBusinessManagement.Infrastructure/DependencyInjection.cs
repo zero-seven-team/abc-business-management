@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IOutboxProcessor, OutboxProcessor>();
         services.AddScoped<INotificationDeliveryChannel, InAppNotificationDeliveryChannel>();
         services.AddScoped<IOutboxEventHandler, NotificationOutboxEventHandler>();
+        services.AddScoped<IOutboxEventHandler, ActualVolumeNotificationOutboxEventHandler>();
         services.AddScoped<IContractLifecycleService, ContractLifecycleService>();
         services.AddHostedService<OutboxWorkerBackgroundService>();
         services.AddHostedService<ContractLifecycleBackgroundService>();
@@ -52,6 +53,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentApprovalHandler, ContractDocumentApprovalHandler>();
         services.AddScoped<IDocumentApprovalHandler, PriceListDocumentApprovalHandler>();
         services.AddScoped<IPriceListService, PriceListService>();
+        services.AddScoped<IActualVolumeService, ActualVolumeService>();
         services.AddScoped<IDocumentTypeService, DocumentTypeService>();
         services.AddScoped<IWorkflowDefinitionService, WorkflowDefinitionService>();
         services.AddScoped<INotificationService, NotificationService>();

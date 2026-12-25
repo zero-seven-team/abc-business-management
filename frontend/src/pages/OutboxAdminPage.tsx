@@ -23,12 +23,14 @@ import {
   processOutboxNow,
   retryOutboxEvent,
   runContractLifecycleJob,
+  runDocumentLifecycleJob,
 } from '@/services/outboxAdminService';
 import { extractProblemDetails } from '@/services/apiClient';
 import {
   OUTBOX_EVENT_TYPE_LABELS,
   OUTBOX_STATUS_LABELS,
   canRetryOutboxEvent,
+  formatDocumentLifecycleSummary,
   getOutboxAggregateTypeLabel,
   getOutboxEventTypeLabel,
   getOutboxStatusLabel,
@@ -152,36 +154,47 @@ export const OutboxAdminPage: React.FC = () => {
     setRunningLifecycle(true);
     setBanner(null);
     try {
-      const res = await runContractLifecycleJob();
+      const res = await runDocumentLifecycleJob();
       if (!res.lockAcquired) {
         setBanner({
           variant: 'info',
           title: 'Tác vụ đang chạy ở tiến trình khác',
           message:
-            'Hệ thống đang thực thi phiên cập nhật hiệu lực hợp đồng khác. Vui lòng thử lại sau ít giây.',
+            'Hệ thống đang thực thi phiên kiểm tra vòng đời và cảnh báo hết hạn khác. Vui lòng thử lại sau ít giây.',
         });
       } else {
-        const activatedSuffix =
-          res.activatedContractCodes.length > 0
-            ? ` (${res.activatedContractCodes.join(', ')})`
-            : '';
-        const expiredSuffix =
-          res.expiredContractCodes.length > 0
-            ? ` (${res.expiredContractCodes.join(', ')})`
-            : '';
-
         setBanner({
           variant: 'success',
-          title: `Đã đối soát hiệu lực hợp đồng ngày ${formatDateVN(res.evaluatedDate)}`,
-          message: `Kích hoạt ${res.activatedCount} hợp đồng${activatedSuffix}; chuyển hết hiệu lực ${res.expiredCount} hợp đồng${expiredSuffix}.`,
+          title: `Đã kiểm tra vòng đời & cảnh báo ngày ${formatDateVN(res.evaluatedDate)}`,
+          message: formatDocumentLifecycleSummary(res),
         });
       }
       setReloadTick((t) => t + 1);
     } catch (err) {
       const problem = extractProblemDetails(err);
+      if (problem.status === 404 && !problem.errorCode) {
+        try {
+          const legacyRes = await runContractLifecycleJob();
+          setBanner({
+            variant: 'success',
+            title: `Đã đối soát hiệu lực hợp đồng ngày ${formatDateVN(legacyRes.evaluatedDate)}`,
+            message: `Kích hoạt ${legacyRes.activatedCount} hợp đồng; chuyển hết hiệu lực ${legacyRes.expiredCount} hợp đồng.`,
+          });
+          setReloadTick((t) => t + 1);
+          return;
+        } catch (fallbackErr) {
+          const fallbackProblem = extractProblemDetails(fallbackErr);
+          setBanner({
+            variant: 'danger',
+            title: 'Không thể chạy kiểm tra vòng đời hồ sơ',
+            message: fallbackProblem.detail || fallbackProblem.title,
+          });
+          return;
+        }
+      }
       setBanner({
         variant: 'danger',
-        title: 'Không thể chạy cập nhật hiệu lực hợp đồng',
+        title: 'Không thể chạy kiểm tra vòng đời & cảnh báo hết hạn',
         message: problem.detail || problem.title,
       });
     } finally {
@@ -273,7 +286,7 @@ export const OutboxAdminPage: React.FC = () => {
             Giám sát sự kiện &amp; Tác vụ tự động
           </h1>
           <p className="mt-0.5 text-xs text-slate-500">
-            Theo dõi hàng đợi gửi thông báo nội bộ và vận hành đối soát hiệu lực hợp đồng
+            Theo dõi hàng đợi gửi thông báo nội bộ, đối soát hiệu lực hợp đồng/bảng giá và cảnh báo sắp hết hạn
           </p>
         </div>
 
@@ -290,7 +303,7 @@ export const OutboxAdminPage: React.FC = () => {
             ) : (
               <CalendarCheck2 className="h-3.5 w-3.5" />
             )}
-            <span>Chạy cập nhật hiệu lực hợp đồng</span>
+            <span>Kiểm tra vòng đời &amp; cảnh báo hết hạn</span>
           </Button>
 
           <Button

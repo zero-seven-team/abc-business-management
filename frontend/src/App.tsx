@@ -10,6 +10,7 @@ import { CreateContractPage } from '@/pages/CreateContractPage';
 import { ContractDetailPage } from '@/pages/ContractDetailPage';
 import { EditContractPage } from '@/pages/EditContractPage';
 import { CustomersPage } from '@/pages/CustomersPage';
+import { CustomerDetailPage } from '@/pages/CustomerDetailPage';
 import { AuditLogsPage } from '@/pages/AuditLogsPage';
 import { UsersAdminPage } from '@/pages/UsersAdminPage';
 import { WorkflowsAdminPage } from '@/pages/WorkflowsAdminPage';
@@ -60,6 +61,7 @@ export const App: React.FC = () => {
             />
 
             <Route path="customers" element={<CustomersPage />} />
+            <Route path="customers/:id" element={<CustomerDetailPage />} />
             <Route path="price-lists" element={<PriceListsPage />} />
             <Route
               path="price-lists/new"

@@ -31,7 +31,8 @@ import {
 } from '@/services/customerService';
 import { extractProblemDetails } from '@/services/apiClient';
 import type { Customer } from '@/types/contract';
-import { cn, formatDateVN } from '@/lib/utils';
+import { getCustomerFormDraftKey } from '@/types/customer';
+import { cn } from '@/lib/utils';
 
 type CustomerStatusTab = 'ALL' | 'Active' | 'Inactive';
 
@@ -89,14 +90,14 @@ export const CustomersPage: React.FC = () => {
     message: string;
   } | null>(null);
 
-  // Modal Xem chi tiết
-  const [viewingCustomer, setViewingCustomer] = useState<Customer | null>(null);
-
-  // Modal Tạo / Sửa
+  // Modal Tạo / Sửa + lưu nháp sessionStorage & xác nhận hủy khi có thay đổi
   const [formOpen, setFormOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [formValues, setFormValues] =
     useState<CustomerFormState>(INITIAL_CUSTOMER_FORM);
+  const [formInitialSnapshot, setFormInitialSnapshot] = useState('');
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [formServerError, setFormServerError] = useState<string | null>(null);
   const [formSaving, setFormSaving] = useState(false);
@@ -147,17 +148,66 @@ export const CustomersPage: React.FC = () => {
     });
   }, [customers, searchInput, statusTab]);
 
+  const currentDraftKey = getCustomerFormDraftKey(editingCustomer?.id);
+
+  const isFormDirty = useMemo(() => {
+    if (!formOpen || !formInitialSnapshot) return false;
+    return JSON.stringify(formValues) !== formInitialSnapshot;
+  }, [formOpen, formInitialSnapshot, formValues]);
+
+  useEffect(() => {
+    if (!formOpen || !formInitialSnapshot) return;
+    if (isFormDirty) {
+      try {
+        sessionStorage.setItem(currentDraftKey, JSON.stringify(formValues));
+      } catch {
+        // Bỏ qua lỗi hạn mức sessionStorage
+      }
+    } else {
+      sessionStorage.removeItem(currentDraftKey);
+    }
+  }, [formOpen, formInitialSnapshot, isFormDirty, currentDraftKey, formValues]);
+
+  useEffect(() => {
+    if (!formOpen || !isFormDirty || formSaving) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [formOpen, isFormDirty, formSaving]);
+
   const openCreateModal = () => {
+    const baseValues = INITIAL_CUSTOMER_FORM;
+    const snapshot = JSON.stringify(baseValues);
+    const key = getCustomerFormDraftKey(null);
     setEditingCustomer(null);
-    setFormValues(INITIAL_CUSTOMER_FORM);
+    setFormInitialSnapshot(snapshot);
     setFormErrors({});
     setFormServerError(null);
+    setConfirmDiscardOpen(false);
+
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<CustomerFormState>;
+        setFormValues({ ...baseValues, ...parsed });
+        setRestoredDraftNotice(true);
+        setFormOpen(true);
+        return;
+      }
+    } catch {
+      // Bỏ qua
+    }
+
+    setFormValues(baseValues);
+    setRestoredDraftNotice(false);
     setFormOpen(true);
   };
 
   const openEditModal = (target: Customer) => {
-    setEditingCustomer(target);
-    setFormValues({
+    const baseValues: CustomerFormState = {
       customerCode: target.customerCode,
       companyName: target.companyName,
       taxCode: target.taxCode,
@@ -166,10 +216,48 @@ export const CustomersPage: React.FC = () => {
       contactEmail: target.contactEmail ?? '',
       contactPhone: target.contactPhone ?? '',
       address: target.address ?? '',
-    });
+    };
+    const snapshot = JSON.stringify(baseValues);
+    const key = getCustomerFormDraftKey(target.id);
+    setEditingCustomer(target);
+    setFormInitialSnapshot(snapshot);
     setFormErrors({});
     setFormServerError(null);
+    setConfirmDiscardOpen(false);
+
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<CustomerFormState>;
+        setFormValues({ ...baseValues, ...parsed });
+        setRestoredDraftNotice(true);
+        setFormOpen(true);
+        return;
+      }
+    } catch {
+      // Bỏ qua
+    }
+
+    setFormValues(baseValues);
+    setRestoredDraftNotice(false);
     setFormOpen(true);
+  };
+
+  const handleRequestCloseForm = () => {
+    if (formSaving) return;
+    if (isFormDirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    sessionStorage.removeItem(currentDraftKey);
+    setFormOpen(false);
+  };
+
+  const handleConfirmDiscardForm = () => {
+    sessionStorage.removeItem(currentDraftKey);
+    setConfirmDiscardOpen(false);
+    setRestoredDraftNotice(false);
+    setFormOpen(false);
   };
 
   const validateForm = (): boolean => {
@@ -255,6 +343,8 @@ export const CustomersPage: React.FC = () => {
           message: `Đã thêm khách hàng mới ${created.customerCode} — ${created.companyName}.`,
         });
       }
+      sessionStorage.removeItem(currentDraftKey);
+      setRestoredDraftNotice(false);
       setFormOpen(false);
       setReloadTick((t) => t + 1);
     } catch (error) {
@@ -448,9 +538,9 @@ export const CustomersPage: React.FC = () => {
                         <td className="py-2.5 pl-3.5 pr-2 font-mono text-xs font-medium text-[#1D4ED8] whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => setViewingCustomer(customer)}
+                            onClick={() => navigate(`/customers/${customer.id}`)}
                             className="cursor-pointer font-mono text-xs font-medium text-[#1D4ED8] hover:underline"
-                            title="Xem chi tiết khách hàng"
+                            title="Mở hồ sơ khách hàng"
                           >
                             {customer.customerCode}
                           </button>
@@ -458,7 +548,7 @@ export const CustomersPage: React.FC = () => {
                         <td className="py-2.5 px-2 max-w-[175px] xl:max-w-[235px]">
                           <button
                             type="button"
-                            onClick={() => setViewingCustomer(customer)}
+                            onClick={() => navigate(`/customers/${customer.id}`)}
                             className="block max-w-full cursor-pointer truncate text-left font-medium text-slate-900 hover:text-[#1D4ED8]"
                             title={customer.companyName}
                           >
@@ -518,12 +608,15 @@ export const CustomersPage: React.FC = () => {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => setViewingCustomer(customer)}
-                              title="Xem chi tiết hồ sơ khách hàng"
-                              aria-label={`Xem chi tiết ${customer.customerCode}`}
-                              className="px-1.5"
+                              onClick={() =>
+                                navigate(`/customers/${customer.id}`)
+                              }
+                              title="Mở hồ sơ khách hàng"
+                              aria-label={`Xem hồ sơ ${customer.customerCode}`}
+                              className="gap-1 px-1.5 text-[#1D4ED8] hover:bg-blue-50 hover:text-blue-800"
                             >
                               <Eye className="h-3.5 w-3.5" />
+                              <span>Hồ sơ</span>
                             </Button>
 
                             {canManageCustomers && (
@@ -579,155 +672,6 @@ export const CustomersPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Modal Xem chi tiết khách hàng */}
-      {viewingCustomer && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="view-customer-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
-        >
-          <div className="w-full max-w-lg rounded-xl border border-[#E2E8F0] bg-white shadow-xl">
-            <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] px-6 py-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-medium text-[#1D4ED8]">
-                    {viewingCustomer.customerCode}
-                  </span>
-                  <Badge
-                    variant={
-                      viewingCustomer.status === 'Active'
-                        ? 'Active'
-                        : 'Inactive'
-                    }
-                  >
-                    {viewingCustomer.status === 'Active'
-                      ? 'Đang hoạt động'
-                      : 'Tạm ngưng'}
-                  </Badge>
-                </div>
-                <h2
-                  id="view-customer-title"
-                  className="mt-1 text-base font-semibold leading-snug text-slate-900"
-                >
-                  {viewingCustomer.companyName}
-                </h2>
-              </div>
-              <button
-                type="button"
-                aria-label="Đóng"
-                onClick={() => setViewingCustomer(null)}
-                className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3.5 p-6 text-xs sm:grid-cols-2">
-              <div>
-                <div className="text-slate-500">Mã số thuế</div>
-                <div className="mt-0.5 font-mono font-semibold text-slate-900">
-                  {viewingCustomer.taxCode}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Người đại diện pháp luật</div>
-                <div className="mt-0.5 font-semibold text-slate-900">
-                  {viewingCustomer.legalRepresentative || '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Người liên hệ trực tiếp</div>
-                <div className="mt-0.5 font-medium text-slate-800">
-                  {viewingCustomer.contactPerson || '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Số điện thoại</div>
-                <div className="mt-0.5 font-medium text-slate-800">
-                  {viewingCustomer.contactPhone || '—'}
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <div className="text-slate-500">Email liên hệ</div>
-                <div className="mt-0.5 font-medium text-slate-800">
-                  {viewingCustomer.contactEmail || '—'}
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <div className="text-slate-500">Địa chỉ trụ sở</div>
-                <div className="mt-0.5 font-medium text-slate-800">
-                  {viewingCustomer.address || '—'}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Ngày tạo hồ sơ</div>
-                <div className="mt-0.5 text-slate-700">
-                  {formatDateVN(viewingCustomer.createdAt)}
-                </div>
-              </div>
-              <div>
-                <div className="text-slate-500">Cập nhật gần nhất</div>
-                <div className="mt-0.5 text-slate-700">
-                  {formatDateVN(viewingCustomer.updatedAt)}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    const targetId = viewingCustomer.id;
-                    setViewingCustomer(null);
-                    navigate(`/contracts?customerId=${targetId}`);
-                  }}
-                >
-                  <FileText className="h-3.5 w-3.5" />
-                  Xem hợp đồng
-                </Button>
-                {canManageCustomers && viewingCustomer.status === 'Active' && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      const targetId = viewingCustomer.id;
-                      setViewingCustomer(null);
-                      navigate(`/contracts/new?customerId=${targetId}`);
-                    }}
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Tạo hợp đồng
-                  </Button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                {canManageCustomers && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      const target = viewingCustomer;
-                      setViewingCustomer(null);
-                      openEditModal(target);
-                    }}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    Chỉnh sửa
-                  </Button>
-                )}
-                <Button size="sm" onClick={() => setViewingCustomer(null)}>
-                  Đóng
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Modal Tạo / Sửa khách hàng (flex-col ghim cố định header & nút Lưu ở 1366x768) */}
       {formOpen && (
         <div
@@ -754,7 +698,7 @@ export const CustomersPage: React.FC = () => {
               <button
                 type="button"
                 aria-label="Đóng"
-                onClick={() => !formSaving && setFormOpen(false)}
+                onClick={handleRequestCloseForm}
                 className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
@@ -767,6 +711,26 @@ export const CustomersPage: React.FC = () => {
               className="flex min-h-0 flex-1 flex-col"
             >
               <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4">
+              {restoredDraftNotice && (
+                <Alert variant="info">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>Đã khôi phục dữ liệu nhập tạm trước đó của biểu mẫu khách hàng.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sessionStorage.removeItem(currentDraftKey);
+                        setRestoredDraftNotice(false);
+                        if (formInitialSnapshot) {
+                          setFormValues(JSON.parse(formInitialSnapshot) as CustomerFormState);
+                        }
+                      }}
+                      className="cursor-pointer font-medium text-[#1D4ED8] hover:underline"
+                    >
+                      Khôi phục dữ liệu gốc
+                    </button>
+                  </div>
+                </Alert>
+              )}
               {formServerError && (
                 <Alert variant="danger">{formServerError}</Alert>
               )}
@@ -967,9 +931,10 @@ export const CustomersPage: React.FC = () => {
 
               <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
                 <Button
+                  type="button"
                   variant="secondary"
                   disabled={formSaving}
-                  onClick={() => setFormOpen(false)}
+                  onClick={handleRequestCloseForm}
                 >
                   Hủy
                 </Button>
@@ -989,6 +954,47 @@ export const CustomersPage: React.FC = () => {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal xác nhận hủy khi có dữ liệu khách hàng chưa lưu */}
+      {confirmDiscardOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-[#D97706]">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Hủy thay đổi chưa lưu?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Biểu mẫu khách hàng đang có dữ liệu chưa lưu. Nếu đóng hộp thoại, bản nhập tạm sẽ bị xóa bỏ.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setConfirmDiscardOpen(false)}
+              >
+                Tiếp tục nhập
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={handleConfirmDiscardForm}
+              >
+                Xác nhận hủy
+              </Button>
+            </div>
           </div>
         </div>
       )}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import {
   AlertTriangle,
@@ -61,6 +61,23 @@ const INITIAL_USER_FORM: UserFormState = {
   password: '',
 };
 
+type UserDraftPersisted = Omit<UserFormState, 'password'>;
+
+function getUserFormDraftKey(userId?: string | null): string {
+  return userId ? `abc_user_edit_draft_${userId}` : 'abc_user_create_draft';
+}
+
+function toPersistedUserDraft(values: UserFormState): UserDraftPersisted {
+  return {
+    employeeCode: values.employeeCode,
+    username: values.username,
+    fullName: values.fullName,
+    email: values.email,
+    role: values.role,
+    department: values.department,
+  };
+}
+
 const EMPLOYEE_CODE_PATTERN = /^[A-Z0-9-]{3,30}$/;
 const USERNAME_PATTERN = /^[a-z0-9._-]{3,50}$/;
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -96,10 +113,13 @@ export const UsersAdminPage: React.FC = () => {
     message: string;
   } | null>(null);
 
-  // Modal Tạo / Sửa người dùng
+  // Modal Tạo / Sửa người dùng + lưu tạm sessionStorage (không lưu trường mật khẩu)
   const [formOpen, setFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [formValues, setFormValues] = useState<UserFormState>(INITIAL_USER_FORM);
+  const [formInitialSnapshot, setFormInitialSnapshot] = useState('');
+  const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [formServerError, setFormServerError] = useState<string | null>(null);
   const [formSaving, setFormSaving] = useState(false);
@@ -176,18 +196,72 @@ export const UsersAdminPage: React.FC = () => {
     return () => controller.abort();
   }, [debouncedSearch, roleFilter, statusFilter, page, pageSize, reloadTick]);
 
+  const currentDraftKey = getUserFormDraftKey(editingUser?.id);
+
+  const isNonSensitiveDirty = useMemo(() => {
+    if (!formOpen || !formInitialSnapshot) return false;
+    return JSON.stringify(toPersistedUserDraft(formValues)) !== formInitialSnapshot;
+  }, [formOpen, formInitialSnapshot, formValues]);
+
+  const isFormDirty = isNonSensitiveDirty || formValues.password.length > 0;
+
+  useEffect(() => {
+    if (!formOpen || !formInitialSnapshot) return;
+    if (isNonSensitiveDirty) {
+      try {
+        sessionStorage.setItem(
+          currentDraftKey,
+          JSON.stringify(toPersistedUserDraft(formValues))
+        );
+      } catch {
+        // Bỏ qua lỗi hạn mức sessionStorage
+      }
+    } else {
+      sessionStorage.removeItem(currentDraftKey);
+    }
+  }, [formOpen, formInitialSnapshot, isNonSensitiveDirty, currentDraftKey, formValues]);
+
+  useEffect(() => {
+    if (!formOpen || !isFormDirty || formSaving) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [formOpen, isFormDirty, formSaving]);
+
   const openCreateModal = () => {
+    const baseValues = INITIAL_USER_FORM;
+    const snapshot = JSON.stringify(toPersistedUserDraft(baseValues));
+    const key = getUserFormDraftKey(null);
     setEditingUser(null);
-    setFormValues(INITIAL_USER_FORM);
+    setFormInitialSnapshot(snapshot);
     setFormErrors({});
     setFormServerError(null);
     setShowPassword(false);
+    setConfirmDiscardOpen(false);
+
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<UserDraftPersisted>;
+        setFormValues({ ...baseValues, ...parsed, password: '' });
+        setRestoredDraftNotice(true);
+        setFormOpen(true);
+        return;
+      }
+    } catch {
+      // Bỏ qua
+    }
+
+    setFormValues(baseValues);
+    setRestoredDraftNotice(false);
     setFormOpen(true);
   };
 
   const openEditModal = (target: UserProfile) => {
-    setEditingUser(target);
-    setFormValues({
+    const baseValues: UserFormState = {
       employeeCode: target.employeeCode,
       username: target.username,
       fullName: target.fullName,
@@ -195,11 +269,49 @@ export const UsersAdminPage: React.FC = () => {
       role: target.role,
       department: target.department,
       password: '',
-    });
+    };
+    const snapshot = JSON.stringify(toPersistedUserDraft(baseValues));
+    const key = getUserFormDraftKey(target.id);
+    setEditingUser(target);
+    setFormInitialSnapshot(snapshot);
     setFormErrors({});
     setFormServerError(null);
     setShowPassword(false);
+    setConfirmDiscardOpen(false);
+
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<UserDraftPersisted>;
+        setFormValues({ ...baseValues, ...parsed, password: '' });
+        setRestoredDraftNotice(true);
+        setFormOpen(true);
+        return;
+      }
+    } catch {
+      // Bỏ qua
+    }
+
+    setFormValues(baseValues);
+    setRestoredDraftNotice(false);
     setFormOpen(true);
+  };
+
+  const handleRequestCloseForm = () => {
+    if (formSaving) return;
+    if (isFormDirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    sessionStorage.removeItem(currentDraftKey);
+    setFormOpen(false);
+  };
+
+  const handleConfirmDiscardForm = () => {
+    sessionStorage.removeItem(currentDraftKey);
+    setConfirmDiscardOpen(false);
+    setRestoredDraftNotice(false);
+    setFormOpen(false);
   };
 
   const handleRoleChange = (nextRole: UserRole) => {
@@ -298,6 +410,8 @@ export const UsersAdminPage: React.FC = () => {
         });
       }
 
+      sessionStorage.removeItem(currentDraftKey);
+      setRestoredDraftNotice(false);
       setFormOpen(false);
       setReloadTick((t) => t + 1);
     } catch (error) {
@@ -740,7 +854,7 @@ export const UsersAdminPage: React.FC = () => {
               <button
                 type="button"
                 aria-label="Đóng hộp thoại"
-                onClick={() => !formSaving && setFormOpen(false)}
+                onClick={handleRequestCloseForm}
                 className="cursor-pointer rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
               >
                 <X className="h-4 w-4" />
@@ -753,6 +867,27 @@ export const UsersAdminPage: React.FC = () => {
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >
               <div className="flex-1 overflow-y-auto space-y-4 p-6">
+              {restoredDraftNotice && (
+                <Alert variant="info">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>Đã khôi phục thông tin nhập tạm trước đó (không lưu mật khẩu).</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sessionStorage.removeItem(currentDraftKey);
+                        setRestoredDraftNotice(false);
+                        if (formInitialSnapshot) {
+                          const base = JSON.parse(formInitialSnapshot) as UserDraftPersisted;
+                          setFormValues({ ...base, password: '' });
+                        }
+                      }}
+                      className="cursor-pointer font-medium text-[#1D4ED8] hover:underline"
+                    >
+                      Khôi phục dữ liệu gốc
+                    </button>
+                  </div>
+                </Alert>
+              )}
               {formServerError && (
                 <Alert variant="danger">{formServerError}</Alert>
               )}
@@ -949,9 +1084,10 @@ export const UsersAdminPage: React.FC = () => {
 
               <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-3.5">
                 <Button
+                  type="button"
                   variant="secondary"
                   disabled={formSaving}
-                  onClick={() => setFormOpen(false)}
+                  onClick={handleRequestCloseForm}
                 >
                   Hủy
                 </Button>
@@ -971,6 +1107,47 @@ export const UsersAdminPage: React.FC = () => {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal xác nhận hủy khi có dữ liệu người dùng chưa lưu */}
+      {confirmDiscardOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+        >
+          <div className="w-full max-w-md space-y-4 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xl">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-[#D97706]">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Hủy thay đổi chưa lưu?
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  Biểu mẫu tài khoản đang có dữ liệu chưa lưu. Nếu đóng hộp thoại, bản nhập tạm sẽ bị xóa bỏ.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setConfirmDiscardOpen(false)}
+              >
+                Tiếp tục nhập
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={handleConfirmDiscardForm}
+              >
+                Xác nhận hủy
+              </Button>
+            </div>
           </div>
         </div>
       )}

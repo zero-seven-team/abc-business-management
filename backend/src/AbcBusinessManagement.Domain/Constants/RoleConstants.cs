@@ -11,6 +11,9 @@ public static class RoleConstants
 
     public const string SalesOrAdmin = $"{Sales},{Admin}";
     public const string ManagementOrAdmin = $"{Management},{Admin}";
+    public const string OperationsOrAdmin = $"{Operations},{Admin}";
+    public const string OperationsAccountingOrAdmin = $"{Operations},{Accounting},{Admin}";
+    public const string OperationsManagementOrAdmin = $"{Operations},{Management},{Admin}";
 
     public static readonly IReadOnlyList<string> All =
     [

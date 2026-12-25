@@ -22,6 +22,247 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.ActualVolumeItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActualVolumeRecordId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actual_volume_record_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateOnly?>("OperationDate")
+                        .HasColumnType("date")
+                        .HasColumnName("operation_date");
+
+                    b.Property<Guid?>("PriceListItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_list_item_id");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("ReferenceNo")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("reference_no");
+
+                    b.Property<string>("ServiceCategory")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("service_category");
+
+                    b.Property<string>("ServiceCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("service_code");
+
+                    b.Property<string>("ServiceName")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("service_name");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("UnitOfMeasure")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("unit_of_measure");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActualVolumeRecordId")
+                        .HasDatabaseName("ix_actual_volume_items_record_id");
+
+                    b.HasIndex("PriceListItemId");
+
+                    b.ToTable("actual_volume_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_actual_volume_items_quantity", "quantity > 0");
+
+                            t.HasCheckConstraint("ck_actual_volume_items_service_category", "service_category IN ('CONTAINER_OPS', 'TRANSPORT', 'WAREHOUSING', 'HANDLING')");
+
+                            t.HasCheckConstraint("ck_actual_volume_items_service_code", "char_length(btrim(service_code)) BETWEEN 2 AND 50");
+
+                            t.HasCheckConstraint("ck_actual_volume_items_service_name", "char_length(btrim(service_name)) BETWEEN 2 AND 250");
+
+                            t.HasCheckConstraint("ck_actual_volume_items_unit", "unit_of_measure IN ('CONTAINER', 'TON', 'TRIP', 'STORAGE_DAY', 'EQUIPMENT_HOUR')");
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.ActualVolumeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BillingPeriod")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("billing_period");
+
+                    b.Property<Guid>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("created_by");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<bool>("IsBilled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_billed");
+
+                    b.Property<DateTime?>("LockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("locked_at");
+
+                    b.Property<string>("LockedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("locked_by");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<DateOnly>("PeriodFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("period_from");
+
+                    b.Property<DateOnly>("PeriodTo")
+                        .HasColumnType("date")
+                        .HasColumnName("period_to");
+
+                    b.Property<DateTime?>("ReconciledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reconciled_at");
+
+                    b.Property<string>("ReconciledBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reconciled_by");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Draft")
+                        .HasColumnName("status");
+
+                    b.Property<int>("UnlockCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("unlock_count");
+
+                    b.Property<string>("UnlockReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("unlock_reason");
+
+                    b.Property<DateTime?>("UnlockedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("unlocked_at");
+
+                    b.Property<string>("UnlockedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("unlocked_by");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("VolumeCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("volume_code");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VolumeCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_actual_volume_records_code");
+
+                    b.HasIndex("BillingPeriod", "Status")
+                        .HasDatabaseName("ix_actual_volume_records_period_status");
+
+                    b.HasIndex("ContractId", "BillingPeriod")
+                        .IsUnique()
+                        .HasDatabaseName("ux_actual_volume_records_contract_period");
+
+                    b.HasIndex("CustomerId", "Status")
+                        .HasDatabaseName("ix_actual_volume_records_customer_status");
+
+                    b.ToTable("actual_volume_records", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_actual_volume_records_billing_period", "billing_period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'");
+
+                            t.HasCheckConstraint("ck_actual_volume_records_code", "volume_code ~ '^SL-[0-9]{4}-[0-9]{3,}$'");
+
+                            t.HasCheckConstraint("ck_actual_volume_records_dates", "period_from <= period_to");
+
+                            t.HasCheckConstraint("ck_actual_volume_records_status", "status IN ('Draft', 'Reconciled', 'Locked')");
+
+                            t.HasCheckConstraint("ck_actual_volume_records_unlock_count", "unlock_count >= 0");
+                        });
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -774,6 +1015,261 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.PriceList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AppliedAddendumId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("applied_addendum_id");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("approved_at");
+
+                    b.Property<Guid?>("ContractId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("contract_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("VND")
+                        .HasColumnName("currency");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("customer_id");
+
+                    b.Property<DateTime?>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("effective_at");
+
+                    b.Property<bool>("IsReferencedByBilling")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_referenced_by_billing");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("notes");
+
+                    b.Property<Guid?>("ParentPriceListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parent_price_list_id");
+
+                    b.Property<string>("PriceListCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("price_list_code");
+
+                    b.Property<Guid>("RootPriceListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("root_price_list_id");
+
+                    b.Property<int>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("ScopeType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Contract")
+                        .HasColumnName("scope_type");
+
+                    b.Property<string>("ServiceCategory")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("service_category");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasDefaultValue("Draft")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("superseded_at");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.Property<DateOnly>("ValidTo")
+                        .HasColumnType("date")
+                        .HasColumnName("valid_to");
+
+                    b.Property<int>("VersionNumber")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("version_number");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentPriceListId");
+
+                    b.HasIndex("PriceListCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_price_lists_code");
+
+                    b.HasIndex("ContractId", "Status")
+                        .HasDatabaseName("ix_price_lists_contract_status");
+
+                    b.HasIndex("CustomerId", "Status")
+                        .HasDatabaseName("ix_price_lists_customer_status");
+
+                    b.HasIndex("RootPriceListId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_price_lists_root_version");
+
+                    b.HasIndex("Status", "ValidFrom", "ValidTo")
+                        .HasDatabaseName("ix_price_lists_lifecycle");
+
+                    b.ToTable("price_lists", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_price_lists_code", "price_list_code ~ '^BG-[0-9]{4}-[0-9]{3,}$'");
+
+                            t.HasCheckConstraint("ck_price_lists_currency", "currency = 'VND'");
+
+                            t.HasCheckConstraint("ck_price_lists_name", "char_length(btrim(name)) BETWEEN 3 AND 250");
+
+                            t.HasCheckConstraint("ck_price_lists_scope_contract", "(scope_type = 'Contract' AND contract_id IS NOT NULL) OR (scope_type = 'Customer' AND contract_id IS NULL)");
+
+                            t.HasCheckConstraint("ck_price_lists_scope_type", "scope_type IN ('Contract', 'Customer')");
+
+                            t.HasCheckConstraint("ck_price_lists_service_category", "service_category IN ('CONTAINER_OPS', 'TRANSPORT', 'WAREHOUSING', 'HANDLING')");
+
+                            t.HasCheckConstraint("ck_price_lists_status", "status IN ('Draft', 'Submitted', 'UnderReview', 'RevisionRequested', 'Rejected', 'Approved', 'Effective', 'Superseded', 'Expired')");
+
+                            t.HasCheckConstraint("ck_price_lists_valid_dates", "valid_from <= valid_to");
+
+                            t.HasCheckConstraint("ck_price_lists_version_number", "version_number >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.PriceListItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid>("PriceListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_list_id");
+
+                    b.Property<string>("ServiceCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("service_code");
+
+                    b.Property<string>("ServiceName")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)")
+                        .HasColumnName("service_name");
+
+                    b.Property<int>("SortOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1)
+                        .HasColumnName("sort_order");
+
+                    b.Property<string>("UnitOfMeasure")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("unit_of_measure");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("unit_price");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal>("VatRate")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(8m)
+                        .HasColumnName("vat_rate");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PriceListId", "ServiceCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_price_list_items_price_list_service_code");
+
+                    b.ToTable("price_list_items", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_price_list_items_service_code", "char_length(btrim(service_code)) BETWEEN 2 AND 50");
+
+                            t.HasCheckConstraint("ck_price_list_items_service_name", "char_length(btrim(service_name)) BETWEEN 2 AND 250");
+
+                            t.HasCheckConstraint("ck_price_list_items_unit", "unit_of_measure IN ('CONTAINER', 'TON', 'TRIP', 'STORAGE_DAY', 'EQUIPMENT_HOUR')");
+
+                            t.HasCheckConstraint("ck_price_list_items_unit_price", "unit_price > 0");
+
+                            t.HasCheckConstraint("ck_price_list_items_vat_rate", "vat_rate >= 0 AND vat_rate <= 100");
+                        });
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1033,6 +1529,39 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             IsActive = true,
                             Name = "Quy trình phê duyệt hợp đồng tiêu chuẩn",
                             Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("44444444-4444-4444-4444-444444444402"),
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedBy = "QT-001 | Quản trị hệ thống",
+                            Description = "Quy trình 2 bước mặc định: Phòng Kế toán kiểm tra đơn giá, sau đó Ban Giám đốc phê duyệt.",
+                            DocumentTypeId = new Guid("33333333-3333-3333-3333-333333333303"),
+                            IsActive = true,
+                            Name = "Quy trình phê duyệt bảng giá dịch vụ tiêu chuẩn",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("44444444-4444-4444-4444-444444444403"),
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedBy = "QT-001 | Quản trị hệ thống",
+                            Description = "Quy trình 2 bước mặc định: Phòng Khai thác đối chiếu sản lượng, sau đó Ban Giám đốc phê duyệt.",
+                            DocumentTypeId = new Guid("33333333-3333-3333-3333-333333333304"),
+                            IsActive = true,
+                            Name = "Quy trình phê duyệt bảng thanh toán tiêu chuẩn",
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("44444444-4444-4444-4444-444444444404"),
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            CreatedBy = "QT-001 | Quản trị hệ thống",
+                            Description = "Quy trình 2 bước mặc định: Phòng Pháp chế rà soát điều khoản phụ lục, sau đó Ban Giám đốc phê duyệt.",
+                            DocumentTypeId = new Guid("33333333-3333-3333-3333-333333333302"),
+                            IsActive = true,
+                            Name = "Quy trình phê duyệt phụ lục hợp đồng tiêu chuẩn",
+                            Version = 1
                         });
                 });
 
@@ -1222,6 +1751,72 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                             StepName = "Phê duyệt Ban Giám đốc",
                             StepOrder = 2,
                             WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444401")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555503"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222204"),
+                            RequiredRole = "Accounting",
+                            StepName = "Kiểm tra đơn giá Kế toán",
+                            StepOrder = 1,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444402")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555504"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222206"),
+                            RequiredRole = "Management",
+                            StepName = "Phê duyệt Ban Giám đốc",
+                            StepOrder = 2,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444402")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555505"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222203"),
+                            RequiredRole = "Operations",
+                            StepName = "Đối chiếu sản lượng Khai thác",
+                            StepOrder = 1,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444403")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555506"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222206"),
+                            RequiredRole = "Management",
+                            StepName = "Phê duyệt Ban Giám đốc",
+                            StepOrder = 2,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444403")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555507"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222205"),
+                            RequiredRole = "Legal",
+                            StepName = "Rà soát pháp chế",
+                            StepOrder = 1,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444404")
+                        },
+                        new
+                        {
+                            Id = new Guid("55555555-5555-5555-5555-555555555508"),
+                            AllowReassign = true,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DefaultAssigneeUserId = new Guid("22222222-2222-2222-2222-222222222206"),
+                            RequiredRole = "Management",
+                            StepName = "Phê duyệt Ban Giám đốc",
+                            StepOrder = 2,
+                            WorkflowDefinitionId = new Guid("44444444-4444-4444-4444-444444444404")
                         });
                 });
 
@@ -1320,6 +1915,43 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.ActualVolumeItem", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.ActualVolumeRecord", "ActualVolumeRecord")
+                        .WithMany("Items")
+                        .HasForeignKey("ActualVolumeRecordId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.PriceListItem", "PriceListItem")
+                        .WithMany()
+                        .HasForeignKey("PriceListItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ActualVolumeRecord");
+
+                    b.Navigation("PriceListItem");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.ActualVolumeRecord", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.Contract", "Contract")
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.Contract", b =>
                 {
                     b.HasOne("AbcBusinessManagement.Domain.Entities.Customer", "Customer")
@@ -1358,6 +1990,42 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("OutboxEvent");
 
                     b.Navigation("RecipientUser");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.PriceList", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.Contract", "Contract")
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.PriceList", "ParentPriceList")
+                        .WithMany()
+                        .HasForeignKey("ParentPriceListId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("Customer");
+
+                    b.Navigation("ParentPriceList");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.PriceListItem", b =>
+                {
+                    b.HasOne("AbcBusinessManagement.Domain.Entities.PriceList", "PriceList")
+                        .WithMany("Items")
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PriceList");
                 });
 
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", b =>
@@ -1434,6 +2102,11 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
                     b.Navigation("WorkflowInstance");
                 });
 
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.ActualVolumeRecord", b =>
+                {
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.Contract", b =>
                 {
                     b.Navigation("Attachments");
@@ -1447,6 +2120,11 @@ namespace AbcBusinessManagement.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.DocumentType", b =>
                 {
                     b.Navigation("WorkflowDefinitions");
+                });
+
+            modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.PriceList", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("AbcBusinessManagement.Domain.Entities.WorkflowDefinition", b =>

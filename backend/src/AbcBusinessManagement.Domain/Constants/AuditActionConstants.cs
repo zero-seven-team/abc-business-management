@@ -13,6 +13,8 @@ public static class AuditActionConstants
         public const string WorkflowInstance = "WorkflowInstance";
         public const string OutboxEvent = "OutboxEvent";
         public const string Notification = "Notification";
+        public const string PriceList = "PriceList";
+        public const string ActualVolume = "ActualVolume";
     }
 
     public static class Actions
@@ -34,6 +36,12 @@ public static class AuditActionConstants
         public const string AutoActivate = "AUTO_ACTIVATE";
         public const string AutoExpire = "AUTO_EXPIRE";
         public const string RetryOutbox = "RETRY_OUTBOX";
+        public const string CreateVersion = "CREATE_VERSION";
+        public const string Supersede = "SUPERSEDE";
+        public const string Reconcile = "RECONCILE";
+        public const string ReopenDraft = "REOPEN_DRAFT";
+        public const string LockPeriod = "LOCK_PERIOD";
+        public const string UnlockPeriod = "UNLOCK_PERIOD";
     }
 
     public static class SystemActors

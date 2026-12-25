@@ -182,16 +182,22 @@ export const CreateContractPage: React.FC = () => {
     mode: 'onTouched',
   });
 
-  useEffect(() => {
-    if (prefillCustomerId && !createdContract) {
-      setValue('customerId', prefillCustomerId, { shouldDirty: false });
-    }
-  }, [prefillCustomerId, createdContract, setValue]);
-
   const watchedValues = watch();
   const selectedCustomerId = watchedValues.customerId;
   const effectiveFrom = watchedValues.effectiveFrom;
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId);
+  const syncedSelectKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (createdContract || customers.length === 0) return;
+    const syncKey = prefillCustomerId || '__draft__';
+    if (syncedSelectKeyRef.current === syncKey) return;
+    const targetId = prefillCustomerId || selectedCustomerId;
+    if (targetId && customers.some((c) => c.id === targetId)) {
+      setValue('customerId', targetId, { shouldDirty: false });
+    }
+    syncedSelectKeyRef.current = syncKey;
+  }, [prefillCustomerId, selectedCustomerId, customers, createdContract, setValue]);
   const hasUnsavedData =
     !createdContract &&
     (hasNonEmptyFormValues(watchedValues) || items.length > 0);

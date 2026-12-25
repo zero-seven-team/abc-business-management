@@ -147,8 +147,8 @@ export const LoginPage: React.FC = () => {
               <span className="text-xs font-medium text-slate-300">
                 Phạm vi nghiệp vụ
               </span>
-              <span className="font-mono text-[11px] text-slate-500">
-                ABC-PORTAL
+              <span className="text-[11px] text-slate-400">
+                Cổng nội bộ
               </span>
             </div>
 

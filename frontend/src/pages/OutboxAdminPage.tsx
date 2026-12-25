@@ -483,7 +483,10 @@ export const OutboxAdminPage: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-slate-200/70 text-xs">
                     {events.map((item) => {
-                      const retryAllowed = canRetryOutboxEvent(item.status);
+                      const retryAllowed = canRetryOutboxEvent(
+                        item.status,
+                        item.retryCount
+                      );
                       return (
                         <tr
                           key={item.id}
@@ -567,7 +570,9 @@ export const OutboxAdminPage: React.FC = () => {
                               <span className="text-[11px] text-slate-400">
                                 {item.status === 'Processed'
                                   ? 'Đã hoàn tất'
-                                  : 'Đang xử lý'}
+                                  : item.status === 'Pending'
+                                    ? 'Chờ xử lý'
+                                    : 'Đang xử lý'}
                               </span>
                             )}
                           </td>
@@ -675,7 +680,10 @@ export const OutboxAdminPage: React.FC = () => {
             </div>
 
             <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#E2E8F0] px-6 py-3.5">
-              {canRetryOutboxEvent(errorModalEvent.status) && (
+              {canRetryOutboxEvent(
+                errorModalEvent.status,
+                errorModalEvent.retryCount
+              ) && (
                 <Button
                   variant="secondary"
                   size="sm"

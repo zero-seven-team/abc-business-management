@@ -1,0 +1,35 @@
+version: "1"
+
+databases:
+  - name: abc-business-management-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "17"
+    databaseName: abc_business_management
+    user: abc_user
+
+services:
+  - type: web
+    name: abc-business-management-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Database__AutoMigrate
+        value: "true"
+      - key: Swagger__Enabled
+        value: "true"
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: abc-business-management-db
+          property: connectionString
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: Cors__AllowedOriginsCsv
+        value: https://abc-business-management.vercel.app,https://abc-business-management-longduong2700-4293s-projects.vercel.app,http://localhost:5173

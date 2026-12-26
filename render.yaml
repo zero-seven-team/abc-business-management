@@ -1,4 +1,4 @@
-version: "1"
+﻿version: "1"
 
 databases:
   - name: abc-business-management-db
@@ -32,4 +32,4 @@ services:
       - key: Jwt__SigningKey
         generateValue: true
       - key: Cors__AllowedOriginsCsv
-        value: https://abc-business-management.vercel.app,https://abc-business-management-longduong2700-4293s-projects.vercel.app,http://localhost:5173
+        value: https://abc-business-management.vercel.app,https://abc-business-management-longduong2700-4293.vercel.app,https://abc-business-management-git-main-longduong2700-4293.vercel.app,http://localhost:5173
